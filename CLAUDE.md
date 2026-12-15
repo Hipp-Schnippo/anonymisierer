@@ -23,3 +23,6 @@ Entscheidungen: `docs/technik.md`. Herkunft: `AHansenCAU/maggy`.
 - **Neue exe für Henrik:** `VERSION` in `anonymisierer_gui.py` erhöhen und auf
   `main` pushen. `release.yml` baut dann die exe und veröffentlicht sie als
   Release `v<VERSION>` (Download unter Releases).
+- `jury-agent/`: Anweisungen für eine externe KI, die **anonymisierte**
+  Anträge wie eine Jury prüft (Claude-Skill). Kein Teil der exe, kein Code;
+  Programmkriterien mit Quelle, Vermutungen als „Annahme“ markieren.
