@@ -1,0 +1,898 @@
+# -*- coding: utf-8 -*-
+"""
+anonymisierer_kern.py
+
+Kernlogik des Dokument-Anonymisierers -- ohne Oberflaeche, ohne Dateiformate,
+ohne Netzwerk. Alles hier ist reine Textverarbeitung und damit einzeln testbar.
+
+Grundidee:
+  - ERKENNEN, was schuetzenswert ist: feste Regeln (dieses Modul) plus das
+    lokale Sprachmodell (anonymisierer_llm.py). Ein Mensch prueft die Liste.
+  - ERSETZEN und ZURUECKUEBERSETZEN macht ausschliesslich deterministischer
+    Code. Das Sprachmodell schreibt nie selbst am Dokument -- es koennte sonst
+    Text veraendern, auslassen oder erfinden, und die Rueckuebersetzung waere
+    nicht mehr verlaesslich.
+
+Jede unterschiedliche Schreibweise bekommt einen EIGENEN Platzhalter
+("Dr. Max Mustermann" -> [PERSON_1], "Mustermann" -> [PERSON_1B]). Dadurch
+ist die Rueckuebersetzung immer eindeutig. Die gleiche Nummer zeigt der
+externen KI trotzdem, dass dieselbe Person/Firma gemeint ist.
+
+Streng genommen ist das Pseudonymisierung, nicht Anonymisierung: mit der
+Schluesseldatei laesst sich alles wiederherstellen. Die Schluesseldatei ist
+deshalb genauso vertraulich wie das Originaldokument und bleibt lokal.
+"""
+
+import datetime
+import json
+import os
+import re
+
+# ============================================================
+# Typen und Kategorien
+# ============================================================
+
+# Kuerzel im Platzhalter -> Anzeigename in der Oberflaeche.
+TYPEN = {
+    "PERSON": "Person",
+    "FIRMA": "Firma / Einrichtung",
+    "ORT": "Ort",
+    "ADRESSE": "Adresse",
+    "EMAIL": "E-Mail",
+    "TELEFON": "Telefon",
+    "WEB": "Internetadresse",
+    "BANK": "Bankdaten",
+    "REGISTER": "Register- / Steuernummer",
+    "AKTENZEICHEN": "Aktenzeichen / Schutzrecht",
+    "BEGRIFF": "Projekt- / Produktname",
+    "BETRAG": "Geldbetrag",
+    "DATUM": "Datum",
+}
+
+# Kategorien = die Ankreuzfelder in der Oberflaeche. (Name, Typen, Standard an?)
+# Betraege und Daten sind bewusst standardmaessig AUS: fuer eine inhaltliche
+# Pruefung durch die externe KI (Fristen, Verguetung) werden sie meist
+# gebraucht und sie identifizieren fuer sich genommen niemanden.
+KATEGORIEN = [
+    ("Personen", ("PERSON",), True),
+    ("Firmen und Einrichtungen", ("FIRMA",), True),
+    ("Adressen und Orte", ("ADRESSE", "ORT"), True),
+    ("Kontaktdaten (E-Mail, Telefon, Internet)", ("EMAIL", "TELEFON", "WEB"), True),
+    ("Bank- und Registerdaten", ("BANK", "REGISTER"), True),
+    ("Aktenzeichen und Schutzrechtsnummern", ("AKTENZEICHEN",), True),
+    ("Projekt- und Produktnamen", ("BEGRIFF",), True),
+    ("Geldbetr\u00e4ge", ("BETRAG",), False),
+    ("Datumsangaben", ("DATUM",), False),
+]
+
+# Diese Typen findet nur das Sprachmodell (bzw. die Nutzerin von Hand) --
+# fuer Namen gibt es keine verlaessliche Regel.
+LLM_TYPEN = ("PERSON", "FIRMA", "ORT", "ADRESSE", "BEGRIFF")
+
+QUELLE_ANZEIGE = {"regel": "Regel", "ki": "KI", "abgeleitet": "abgeleitet", "manuell": "eigene"}
+
+
+class Eintrag:
+    """Ein zu ersetzender Begriff. Bewusst eine schlichte Klasse (kein
+    dataclass-Zauber), damit sie in jeder Python-3-Version gleich funktioniert."""
+
+    def __init__(self, text, typ, quelle="manuell", aktiv=True, platzhalter="", anzahl=0):
+        self.text = normalisiere_leerraum(text)
+        self.typ = typ if typ in TYPEN else "BEGRIFF"
+        self.quelle = quelle
+        self.aktiv = aktiv
+        self.platzhalter = platzhalter
+        self.anzahl = anzahl
+
+    def als_dict(self):
+        return {"platzhalter": self.platzhalter, "original": self.text, "typ": self.typ}
+
+    def __repr__(self):
+        return f"Eintrag({self.text!r}, {self.typ}, {self.platzhalter or '-'})"
+
+
+def normalisiere_leerraum(text):
+    return re.sub(r"\s+", " ", text or "").strip()
+
+
+def schluessel_fuer(text):
+    """Vergleichsschluessel: Leerraum vereinheitlicht, Gross-/Kleinschreibung egal."""
+    return normalisiere_leerraum(text).casefold()
+
+
+# ============================================================
+# Qualitaet einer vorhandenen Textebene (Scans)
+# ============================================================
+
+# Viele Scanner legen selbst eine Textebene an, oft nur auf Englisch
+# erkannt. Dann stehen Namen nur verstuemmelt im Text ("Munchen",
+# "Musterstrage") und weder Regeln noch Modell finden sie (Maggy-Issue #130).
+# Typische Spuren deutscher Woerter, die ohne deutsches Sprachpaket gelesen
+# wurden:
+_OCR_SPUREN = re.compile(
+    r"\b(?:fur|fiir|uber|tiber|zuriick|naturlich|moglich|Anderung)\b|\b[Gg]ber\w*"  # Umlaut verloren
+    r"|\b\w*[a-z\u00e4\u00f6\u00fc]B(?:[a-z\u00e4\u00f6\u00fc]\w*\b|\b)"            # "regelmaBig", "gemaB"
+    r"|\b\w*[a-z]ii[a-z]\w*\b"                                               # "beziiglich", "Priifung"
+    r"|\b\w*[A-Za-z][\u00e9\u00e8\u00ea\u00ed\u00f3\u00fa][a-z]\w*\b"                       # "F\u00e9rderung", "Erl\u00e9sen"
+    r"|[\u00a2\u2122\u00a9\u00ae]|~~")
+_UMLAUTE = re.compile(r"[\u00e4\u00f6\u00fc\u00c4\u00d6\u00dc\u00df]")
+_DEUTSCHE_FUELLWOERTER = re.compile(r"\b(?:und|der|die|das|des|den|mit|von|zu|ist|wird|nicht)\b", re.I)
+_WORT = re.compile(r"[^\W\d_]{2,}")
+
+
+def textebene_spuren(text):
+    """Zahl der Stellen, die nach einer Texterkennung ohne Deutsch aussehen."""
+    return len(_OCR_SPUREN.findall(text or ""))
+
+
+def textebene_fragwuerdig(text):
+    """True, wenn eine vorhandene Textebene wahrscheinlich ohne deutsches
+    Sprachpaket erkannt wurde (dann besser selbst neu erkennen).
+
+    Zwei Anzeichen, jedes fuer sich reicht:
+    - mehrere typische Fehler (mind. 3 und mind. 1 % der Woerter), oder
+    - ein laengerer deutscher Text ganz ohne Umlaute und \u00df: in 150
+      Woertern deutschen Vertragstexts kommt praktisch immer eins vor.
+    Bewusst grob: ein Fehlalarm kostet nur eine zusaetzliche
+    Texterkennung, ein verpasster Fall einen nicht ersetzten Namen."""
+    text = text or ""
+    woerter = len(_WORT.findall(text))
+    if not woerter:
+        return False
+    spuren = textebene_spuren(text)
+    if spuren >= 3 and spuren >= 0.01 * woerter:
+        return True
+    deutsch = len(_DEUTSCHE_FUELLWOERTER.findall(text)) >= 0.05 * woerter
+    return woerter >= 150 and deutsch and not _UMLAUTE.search(text)
+
+
+# ============================================================
+# Regel-Erkennung (ohne Sprachmodell)
+# ============================================================
+
+# Abgekuerzte Monate ("Sept. 17, 2015", "3. Okt. 2019") rutschten frueher
+# durch (Maggy-Issue #130). Die ausgeschriebenen Namen stehen vorn, damit "Januar"
+# nicht als "Jan" + Rest gelesen wird; "Sept" vor "Sep" aus demselben Grund.
+_MONATE = (r"(?:(?:Januar|Februar|M\u00e4rz|Maerz|April|Mai|Juni|Juli|August|September|Oktober|"
+           r"November|Dezember|January|February|March|May|June|July|October|December)"
+           r"|(?:Jan|Feb|M\u00e4r|Mrz|Mar|Apr|Jun|Jul|Aug|Sept|Sep|Okt|Oct|Nov|Dez|Dec)\b\.?)")
+_WAEHRUNG = r"(?:\u20ac|EUR|Euro|USD|US\$|\$|CHF|GBP|\u00a3)"
+_STRASSE = (r"(?:stra\u00dfe|strasse|str\.|weg|allee|platz|ring|damm|ufer|gasse|chaussee|kai|"
+            r"markt|steig|stieg|twiete|redder|kamp|berg|wall)")
+
+# (Typ, Muster, Nummer der Gruppe mit dem eigentlichen Treffer)
+REGELN = [
+    ("EMAIL", re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+"), 0),
+    ("WEB", re.compile(r"(?:https?://|www\.)[^\s<>\"'()\[\]{}]+", re.I), 0),
+    # Telefon nur mit eindeutigem Anzeichen (Vorsatz "Tel." o.ae. oder
+    # internationale Vorwahl) -- sonst wuerden Betraege, Daten und
+    # Paragraphennummern faelschlich als Telefonnummer erkannt.
+    ("TELEFON", re.compile(
+        r"(?:Tel(?:efon)?|Fax|Telefax|Mobil|Handy|Phone|Fon)\.?\s*:?\s*"
+        r"((?:\+|00)?[\d(][\d\s()/.\u2013-]{5,}\d)", re.I), 1),
+    ("TELEFON", re.compile(r"(?<![\w+])((?:\+|00)[1-9]\d{0,2}[\s(/-]{0,2}\d[\d\s()/.-]{5,}\d)"), 1),
+    ("BANK", re.compile(r"\b[A-Z]{2}\d{2}(?:[ \u00a0]?[A-Z0-9]{4}){2,7}(?:[ \u00a0]?[A-Z0-9]{1,4})?\b"), 0),
+    ("BANK", re.compile(r"\b(?:BIC|SWIFT)(?:-Code)?\s*:?\s*([A-Z]{6}[A-Z0-9]{2}(?:[A-Z0-9]{3})?)\b"), 1),
+    ("REGISTER", re.compile(r"\bHR\s?[AB]\s?\d{2,7}(?:\s?[A-Z]{1,2}\b)?"), 0),
+    ("REGISTER", re.compile(r"\bDE\s?\d{9}\b"), 0),
+    ("REGISTER", re.compile(r"\b\d{2,3}\s?/\s?\d{3,4}\s?/\s?\d{4,5}\b"), 0),
+    ("AKTENZEICHEN", re.compile(r"\bIPR[_\s-]?\d{4}[_\s-]?(?:\d{3,5}|XX)\b", re.I), 0),
+    ("AKTENZEICHEN", re.compile(r"\bPCT/[A-Z]{2}\s?\d{2,4}/\d{5,6}\b"), 0),
+    ("AKTENZEICHEN", re.compile(r"\bWO\s?\d{2,4}\s?/\s?\d{5,6}(?:\s?A\d)?\b"), 0),
+    ("AKTENZEICHEN", re.compile(r"\bEP\s?\d{7,8}(?:\.\d)?(?:\s?[AB]\d)?\b"), 0),
+    ("AKTENZEICHEN", re.compile(r"\bDE\s?(?:10|11|20|50|60)\s?\d{4}\s?\d{3}\s?\d{3}(?:\.\d)?(?:\s?[ABCTU]\d)?\b"), 0),
+    # Deutsches Aktenzeichen ohne "DE" (z.B. in Tabellen, Maggy-Issue #130). Ohne
+    # Laenderkuerzel nur im eindeutigen DPMA-Format: Kennziffer, Jahr
+    # 19xx/20xx, 3 + 3 Ziffern UND Pruefziffer -- sonst waeren beliebige
+    # lange Zahlen betroffen.
+    ("AKTENZEICHEN", re.compile(r"(?<![\w.,])(?:10|11|20|50|60)\s?(?:19|20)\d{2}\s?\d{3}\s?\d{3}\.\d(?![\d])"), 0),
+    ("AKTENZEICHEN", re.compile(r"\bUS\s?\d{1,2}[,.]?\d{3}[,.]?\d{3}(?:\s?[AB]\d)?\b"), 0),
+    ("ADRESSE", re.compile(
+        r"\b[A-Z\u00c4\u00d6\u00dc][\w\u00e4\u00f6\u00fc\u00df.-]*" + _STRASSE + r"\s+\d{1,4}(?:\s?[a-zA-Z]\b)?(?:\s?-\s?\d{1,4})?", re.I), 0),
+    ("ADRESSE", re.compile(
+        r"\b(?:D-\s?)?\d{5}\s+[A-Z\u00c4\u00d6\u00dc][\w\u00e4\u00f6\u00fc\u00df]+(?:-[A-Z\u00c4\u00d6\u00dc][\w\u00e4\u00f6\u00fc\u00df]+)?"), 0),
+    ("BETRAG", re.compile(
+        r"(?<![\w.,])\d{1,3}(?:[.\u00a0 ']\d{3})*(?:,\d{1,2}|,-|,\u2013)?\s?" + _WAEHRUNG + r"(?!\w)"
+        r"|(?<![\w.,])\d+(?:,\d{1,2})?\s?" + _WAEHRUNG + r"(?!\w)"
+        r"|" + _WAEHRUNG + r"\s?\d{1,3}(?:[.,\u00a0 ']\d{3})*(?:[.,]\d{1,2})?(?!\d)"), 0),
+    ("DATUM", re.compile(
+        r"\b\d{1,2}\.\s?\d{1,2}\.\s?(?:\d{4}|\d{2})\b"
+        r"|\b\d{1,2}\.?\s" + _MONATE + r"\s\d{4}\b"
+        r"|\b" + _MONATE + r"\s\d{1,2},\s?\d{4}\b"
+        r"|\b\d{4}-\d{2}-\d{2}\b"), 0),
+]
+
+# Vorschlaege, die standardmaessig NICHT angekreuzt sind (Maggy-Issue #130):
+# Vertragsnummern ("V123456"), interne Kennungen der Partner
+# ("ABC1-14F12345") und Dateinamen in Fusszeilen. Sie koennen ueber ein
+# Institutskuerzel auf eine Einrichtung schliessen lassen, treffen aber
+# auch Harmloses ("COVID-19", "ISO-9001"); deshalb entscheidet die Nutzerin.
+REGELN_VORSCHLAG = [
+    ("AKTENZEICHEN", re.compile(r"\b[\w-]+\.(?:docx?|pdf|xlsx?|pptx?)\b", re.I), 0),
+    ("AKTENZEICHEN", re.compile(
+        r"\b(?=[A-Za-z0-9]*[A-Za-z])(?=[A-Za-z0-9_-]*\d{3})[A-Za-z0-9]+(?:[-_][A-Za-z0-9]+)+\b"), 0),
+    ("AKTENZEICHEN", re.compile(r"\b[A-Z]{1,3}\d{5,}\b"), 0),
+]
+
+_PLZ_ORT = re.compile(r"^(?:D-\s?)?\d{5}\s+(.+)$")
+
+
+def finde_regel_treffer(text, typen):
+    """Findet alles, was sich mit festen Mustern sicher erkennen laesst.
+    Gibt eine Liste von Eintrag-Objekten zurueck (noch ohne Platzhalter)."""
+    def sammle(regeln, mindestlaenge):
+        kandidaten = []  # (start, ende, typ, text)
+        for typ, muster, gruppe in regeln:
+            if typ not in typen:
+                continue
+            for m in muster.finditer(text):
+                treffer = m.group(gruppe)
+                start = m.start(gruppe)
+                # Satzzeichen am Ende gehoeren nicht zum Begriff ("... info@example.org.")
+                gekuerzt = treffer.rstrip(".,;:!?)")
+                if len(gekuerzt) < mindestlaenge:
+                    continue
+                kandidaten.append((start, start + len(gekuerzt), typ, gekuerzt))
+        return kandidaten
+
+    # Ueberlappungen aufloesen: der laengere Treffer gewinnt (z.B. eine IBAN
+    # gegen eine darin zufaellig "passende" Steuernummer). Die
+    # Vorschlagsregeln kommen erst danach und nur, wo nichts Sicheres steht:
+    # ein Dateiname "IPR_2099_0001-Vertrag.docx" darf die IPR-Nummer darin
+    # nicht verdraengen, sonst bliebe sie unangekreuzt stehen.
+    belegt = []
+    behalten = []
+    for kandidaten, aktiv in ((sammle(REGELN, 3), True), (sammle(REGELN_VORSCHLAG, 6), False)):
+        kandidaten.sort(key=lambda k: (-(k[1] - k[0]), k[0]))
+        for start, ende, typ, treffer in kandidaten:
+            if any(start < e and ende > s for s, e in belegt):
+                continue
+            belegt.append((start, ende))
+            behalten.append((start, typ, treffer, aktiv))
+    behalten.sort()
+
+    eintraege = []
+    gesehen = set()
+    for _, typ, treffer, aktiv in behalten:
+        k = schluessel_fuer(treffer)
+        if k in gesehen:
+            continue
+        gesehen.add(k)
+        eintraege.append(Eintrag(treffer, typ, quelle="regel", aktiv=aktiv))
+        if not aktiv:
+            continue
+        # "24118 Kiel" verraet auch den Ort allein ("Gerichtsstand ist Kiel")
+        if typ == "ADRESSE" and "ORT" in typen:
+            m = _PLZ_ORT.match(treffer)
+            if m and schluessel_fuer(m.group(1)) not in gesehen:
+                gesehen.add(schluessel_fuer(m.group(1)))
+                eintraege.append(Eintrag(m.group(1), "ORT", quelle="abgeleitet"))
+    return eintraege
+
+
+# ============================================================
+# Abgeleitete Schreibweisen
+# ============================================================
+
+_TITEL = re.compile(
+    r"^(?:(?:Herrn?|Frau|Mr\.?|Mrs\.?|Ms\.?|Prof\.?|Professor(?:in)?|Dr\.?|PD|Priv\.-Doz\.|"
+    r"Dipl\.-[A-Za-z.]+|Dipl\.|Ing\.|M\.\s?Sc\.|B\.\s?Sc\.|M\.\s?A\.|LL\.\s?M\.|RA(?:in)?|"
+    r"h\.\s?c\.|rer\.|nat\.|med\.|jur\.|phil\.|habil\.|mult\.|em\.|apl\.)\s*)+", re.I)
+_RECHTSFORM = re.compile(
+    r"[\s,]+(?:GmbH\s?&\s?Co\.?\s?KGa?A?|GmbH|gGmbH|mbH|AG|SE|KGaA|KG|OHG|GbR|UG(?:\s?\(haftungsbeschr\u00e4nkt\))?|"
+    r"e\.\s?V\.|e\.\s?K\.|eG|Inc\.?|Ltd\.?|LLC|LLP|Corp\.?|Co\.?|B\.\s?V\.|N\.\s?V\.|S\.\s?A\.|"
+    r"S\.\s?r\.\s?l\.|S\.\s?p\.\s?A\.|AB|ApS|A/S|Oy|PLC|plc|Pty)\s*$")
+
+
+def _zaehle(text, begriff, gross_klein_egal=None):
+    return len(_muster_fuer_begriffe([begriff], gross_klein_egal).findall(text))
+
+
+def leite_schreibweisen_ab(eintraege, text):
+    """
+    Ergaenzt kuerzere Schreibweisen, die im Vertrag EIGENSTAENDIG vorkommen:
+    "Prof. Dr. Max Mustermann" -> "Max Mustermann" und "Mustermann";
+    "Muster Technologies GmbH" -> "Muster Technologies".
+
+    Das Sprachmodell liefert meist nur die laengste Form. Ohne diese
+    Ergaenzung bliebe "Herr Mustermann" spaeter im Text stehen -- genau die
+    Art von Luecke, die beim Durchlesen leicht uebersehen wird.
+    Nur aufgenommen wird, was tatsaechlich haeufiger vorkommt als die lange
+    Form (sonst gaebe es nichts zusaetzlich zu ersetzen).
+    """
+    vorhanden = {schluessel_fuer(e.text) for e in eintraege}
+    neu = []
+
+    def pruefe(kandidat, typ, basis):
+        kandidat = normalisiere_leerraum(kandidat).strip(",;: ")
+        k = schluessel_fuer(kandidat)
+        if len(kandidat) < 3 or k in vorhanden or k == schluessel_fuer(basis):
+            return
+        # Abgeleitete Kurzformen immer mit genauer Gross-/Kleinschreibung
+        # zaehlen: der Nachname "Lang" soll nicht das Wort "lang" treffen.
+        if _zaehle(text, kandidat, False) > _zaehle(text, basis):
+            vorhanden.add(k)
+            neu.append(Eintrag(kandidat, typ, quelle="abgeleitet"))
+
+    for e in eintraege:
+        if e.typ == "PERSON":
+            ohne_titel = _TITEL.sub("", e.text)
+            pruefe(ohne_titel, "PERSON", e.text)
+            teile = ohne_titel.split()
+            if len(teile) >= 2:
+                pruefe(teile[-1], "PERSON", ohne_titel)
+        elif e.typ == "FIRMA":
+            ohne_form = _RECHTSFORM.sub("", e.text)
+            if ohne_form != e.text:
+                pruefe(ohne_form, "FIRMA", e.text)
+    return eintraege + neu
+
+
+# ============================================================
+# Platzhalter vergeben
+# ============================================================
+
+_PLATZHALTER_TEILE = re.compile(r"^\[([A-Z]+)_(\d+)([A-Z]?)\]$")
+
+
+def vergib_platzhalter(eintraege, vorhandene=None, text=None):
+    """
+    Vergibt Platzhalter an alle aktiven Eintraege ohne Platzhalter.
+
+    Kuerzere Schreibweisen, die als ganzes Wort in einer laengeren desselben
+    Typs stecken, bekommen dieselbe Nummer mit Buchstaben ([PERSON_1B]).
+
+    vorhandene: Eintraege aus einem bereits bestehenden Schluessel -- deren
+    Platzhalter bleiben unveraendert, damit mehrere Dokumente desselben
+    Vorgangs (Vertrag + Anlage) dieselben Platzhalter verwenden.
+    text: der Vertragstext; wenn angegeben, wird in der Reihenfolge des
+    ersten Auftretens nummeriert ([FIRMA_1] ist die zuerst genannte Firma).
+    """
+    feste = {}        # typ -> {nummer: [texte]}  (aus vorhandenem Schluessel)
+    vergeben = set()
+    nach_text = {}
+    for e in (vorhandene or []):
+        m = _PLATZHALTER_TEILE.match(e.platzhalter or "")
+        if not m:
+            continue
+        feste.setdefault(m.group(1), {}).setdefault(int(m.group(2)), []).append(e.text)
+        vergeben.add(e.platzhalter)
+        nach_text[(e.typ, schluessel_fuer(e.text))] = e.platzhalter
+
+    offen = []
+    for e in eintraege:
+        if not e.aktiv:
+            e.platzhalter = ""
+            continue
+        bekannt = nach_text.get((e.typ, schluessel_fuer(e.text)))
+        if bekannt:
+            e.platzhalter = bekannt
+        else:
+            e.platzhalter = ""
+            offen.append(e)
+
+    text_klein = text.casefold() if text else ""
+
+    def position(e):
+        if not text_klein:
+            return 0
+        p = text_klein.find(e.text.casefold())
+        return p if p >= 0 else len(text_klein)
+
+    # 1. Gruppen bilden. Lange Formen zuerst, damit kurze sich anschliessen.
+    neue_gruppen = {}  # typ -> Liste von Gruppen (Liste von Eintraegen, laengster zuerst)
+    anschluss = []     # (eintrag, feste nummer) fuer Schreibweisen zu vorhandenen Platzhaltern
+    for e in sorted(offen, key=lambda x: (-len(x.text), position(x), x.text)):
+        nummer = next((nr for nr, texte in sorted(feste.get(e.typ, {}).items())
+                       if any(_ist_teil_von(e.text, t) for t in texte)), None)
+        if nummer is not None:
+            anschluss.append((e, nummer))
+            continue
+        for gruppe in neue_gruppen.setdefault(e.typ, []):
+            if any(_ist_teil_von(e.text, g.text) for g in gruppe):
+                gruppe.append(e)
+                break
+        else:
+            neue_gruppen[e.typ].append([e])
+
+    def naechster_buchstabe(typ, nummer):
+        for buchstabe in "BCDEFGHIJKLMNOPQRSTUVWXYZ":
+            kandidat = f"[{typ}_{nummer}{buchstabe}]"
+            if kandidat not in vergeben:
+                return kandidat
+        return None
+
+    # 2. Schreibweisen zu bereits vorhandenen Platzhaltern
+    for e, nummer in anschluss:
+        e.platzhalter = naechster_buchstabe(e.typ, nummer) or ""
+        if not e.platzhalter:
+            neue_gruppen.setdefault(e.typ, []).append([e])
+        vergeben.add(e.platzhalter)
+
+    # 3. Neue Gruppen in Lesereihenfolge durchnummerieren
+    for typ, gruppen in neue_gruppen.items():
+        nummer = max(feste.get(typ, {}), default=0)
+        for gruppe in sorted(gruppen, key=lambda g: min(position(e) for e in g)):
+            nummer += 1
+            for i, e in enumerate(gruppe):
+                e.platzhalter = f"[{typ}_{nummer}]" if i == 0 else (naechster_buchstabe(typ, nummer) or "")
+                vergeben.add(e.platzhalter)
+            # mehr als 25 Schreibweisen: Rest bekommt eigene Nummern
+            rest = [e for e in gruppe if not e.platzhalter]
+            for e in rest:
+                nummer += 1
+                e.platzhalter = f"[{typ}_{nummer}]"
+                vergeben.add(e.platzhalter)
+    return eintraege
+
+
+def _ist_teil_von(kurz, lang):
+    if schluessel_fuer(kurz) == schluessel_fuer(lang) or len(kurz) >= len(lang):
+        return False
+    return re.search(r"(?<!\w)" + re.escape(schluessel_fuer(kurz)) + r"(?!\w)", schluessel_fuer(lang)) is not None
+
+
+# ============================================================
+# Ersetzen
+# ============================================================
+
+def _begriff_als_muster(begriff, gross_klein_egal=None, genitiv=False):
+    woerter = [re.escape(w) for w in normalisiere_leerraum(begriff).split(" ")]
+    kern = r"\s+".join(woerter)   # Zeilenumbruch/geschuetztes Leerzeichen mitten im Namen zulassen
+    if genitiv:
+        kern += "s?"              # "Mustermanns", "Kiels"
+    if gross_klein_egal is None:
+        # Kurze Begriffe nur in genauer Schreibweise: "AG", "Lang", "Kiel"
+        # sollen nicht jedes gleich geschriebene Wort treffen.
+        gross_klein_egal = len(begriff) >= 5
+    return f"(?i:{kern})" if gross_klein_egal else kern
+
+
+def _muster_fuer_begriffe(begriffe, gross_klein_egal=None, genitiv_typen=None):
+    teile = []
+    for b in sorted(begriffe, key=lambda x: -len(x[0] if isinstance(x, tuple) else x)):
+        text, typ = b if isinstance(b, tuple) else (b, None)
+        genitiv = bool(genitiv_typen and typ in genitiv_typen and len(text) >= 4
+                       and text[-1].isalpha() and text[-1].lower() not in "s\u00dfxz")
+        teile.append(_begriff_als_muster(text, gross_klein_egal, genitiv))
+    if not teile:
+        return re.compile(r"(?!x)x")  # trifft nie
+    # Laengste zuerst + Wortgrenzen: "Kiel" trifft nicht in "Kieler".
+    return re.compile(r"(?<!\w)(?:" + "|".join(teile) + r")(?!\w)")
+
+
+class Ersetzer:
+    """Ein Suchmuster plus die Funktion, die fuer einen Treffer den Ersatztext
+    liefert. Dieselbe Schnittstelle fuer beide Richtungen, damit die
+    Word-/PDF-Module nicht wissen muessen, ob gerade anonymisiert oder
+    zurueckuebersetzt wird."""
+
+    def __init__(self, muster, ersatz_fn):
+        self.muster = muster
+        self.ersatz_fn = ersatz_fn
+        self.zaehler = {}        # Ersatztext bzw. Platzhalter -> wie oft ersetzt
+        self.unbekannt = {}      # nur Rueckrichtung: Platzhalter ohne Eintrag im Schluessel
+
+    def ersatz(self, treffer):
+        return self.ersatz_fn(treffer, self)
+
+    def gesamt(self):
+        return sum(self.zaehler.values())
+
+    def auf_text(self, text):
+        return self.muster.sub(self.ersatz, text or "")
+
+
+def baue_anonymisierer(eintraege):
+    aktive = [e for e in eintraege if e.aktiv and e.platzhalter]
+    nach_text = {schluessel_fuer(e.text): e for e in aktive}
+    muster = _muster_fuer_begriffe([(e.text, e.typ) for e in aktive],
+                                   genitiv_typen=("PERSON", "ORT", "FIRMA"))
+
+    def ersatz_fn(treffer, ersetzer):
+        gefunden = treffer.group(0)
+        k = schluessel_fuer(gefunden)
+        anhang = ""
+        e = nach_text.get(k)
+        if e is None and k.endswith("s"):       # Genitiv: Platzhalter + "s"
+            e = nach_text.get(k[:-1])
+            anhang = gefunden[-1]
+        if e is None:
+            return gefunden
+        ersetzer.zaehler[e.platzhalter] = ersetzer.zaehler.get(e.platzhalter, 0) + 1
+        return e.platzhalter + anhang
+
+    return Ersetzer(muster, ersatz_fn)
+
+
+# Rueckrichtung. Externe KIs geben Platzhalter nicht immer zeichengenau
+# zurueck -- typische Abweichungen werden toleriert:
+#   \[PERSON\_1\]   (Markdown-Maskierung)      [Person 1]  (Leerzeichen, Kleinschreibung)
+#   PERSON_1        (Klammern weggelassen)     [ PERSON_1 ]
+_TYP_ALT = "|".join(sorted(TYPEN, key=len, reverse=True))
+PLATZHALTER_MUSTER = re.compile(
+    r"(?<![A-Za-z0-9_])(?:"
+    r"\\?\[\s*(?P<t1>" + _TYP_ALT + r")(?:\\?_|\s)\s*(?P<n1>\d{1,4})\s?(?P<b1>[A-Za-z]?)\s*\\?\]"
+    r"|(?P<t2>" + _TYP_ALT + r")\\?_(?P<n2>\d{1,4})(?P<b2>[A-Z]?)(?![A-Za-z0-9_])"
+    r")", re.I)
+
+
+def baue_rueckuebersetzer(eintraege):
+    nach_platzhalter = {e.platzhalter.upper(): e.text for e in eintraege if e.platzhalter}
+
+    def ersatz_fn(treffer, ersetzer):
+        typ = (treffer.group("t1") or treffer.group("t2")).upper()
+        nummer = int(treffer.group("n1") or treffer.group("n2"))
+        buchstabe = (treffer.group("b1") or treffer.group("b2") or "").upper()
+        name = f"[{typ}_{nummer}{buchstabe}]"
+        original = nach_platzhalter.get(name)
+        if original is None:
+            # Platzhalter, den es im Schluessel nicht gibt (von der KI
+            # erfunden oder falscher Schluessel gewaehlt): unveraendert
+            # stehen lassen und melden -- niemals raten.
+            ersetzer.unbekannt[name] = ersetzer.unbekannt.get(name, 0) + 1
+            return treffer.group(0)
+        ersetzer.zaehler[name] = ersetzer.zaehler.get(name, 0) + 1
+        return original
+
+    return Ersetzer(PLATZHALTER_MUSTER, ersatz_fn)
+
+
+def ersetze_in_segmenten(segmente, trenner, ersetzer, weich=None, ersatz_ans_ende=False):
+    """
+    Ersetzt Treffer in einem Text, der auf mehrere Stuecke verteilt ist --
+    in Word auf Formatierungs-Abschnitte ("Max" fett, "Mustermann" normal),
+    in PDF auf Zeilen und Schriftwechsel. Ein Name kann ueber solche Grenzen
+    laufen; deshalb wird im zusammengesetzten Text gesucht und das Ergebnis
+    zurueck auf die Stuecke verteilt (Ersatztext in EIN betroffenes Stueck,
+    der Rest des Treffers wird aus den uebrigen entfernt).
+
+    segmente: Liste von Zeichenketten
+    trenner:  Liste (Laenge len(segmente)-1) mit dem gedachten Text ZWISCHEN
+              zwei Stuecken (z.B. " " fuer einen Zeilenumbruch). Wird nur zum
+              Suchen verwendet, nie zurueckgeschrieben.
+    weich:    optionale Liste von bool je Segment: True = das Segment endet
+              mit einem Trennstrich der Silbentrennung ("Muster-" / "mann").
+              Der Strich wird beim Suchen uebersprungen.
+
+    Gibt (neue_segmente, verschluckte_trenner) zurueck; verschluckte_trenner
+    ist die Menge der Trenner-Positionen, die mitten in einem Treffer lagen.
+    """
+    zeichen = []
+    karte = []   # je Zeichen des Suchtexts: (segment, position) oder None fuer Trenner
+    for i, seg in enumerate(segmente):
+        nutzbar = len(seg)
+        if weich and weich[i] and seg.endswith("-"):
+            nutzbar -= 1
+        for j in range(nutzbar):
+            zeichen.append(seg[j])
+            karte.append((i, j))
+        if i < len(segmente) - 1:
+            for z in trenner[i]:
+                zeichen.append(z)
+                karte.append(None)
+    suchtext = "".join(zeichen)
+
+    neue = list(segmente)
+    verschluckt = set()
+    # Von hinten nach vorn, damit fruehere Positionen gueltig bleiben.
+    for m in reversed(list(ersetzer.muster.finditer(suchtext))):
+        ersatz = ersetzer.ersatz(m)
+        if ersatz == m.group(0):
+            continue
+        belegte = [karte[p] for p in range(m.start(), m.end()) if karte[p] is not None]
+        if not belegte:
+            continue
+        (s0, o0), (s1, o1) = belegte[0], belegte[-1]
+        if s0 == s1:
+            neue[s0] = neue[s0][:o0] + ersatz + neue[s0][o1 + 1:]
+        else:
+            for s in range(s0 + 1, s1):
+                neue[s] = ""
+            davor = neue[s0][:o0]
+            danach = neue[s1][o1 + 1:]
+            klebt_vorn = bool(davor) and not davor[-1].isspace()
+            klebt_hinten = bool(danach) and not danach[0].isspace()
+            if ersatz_ans_ende and not (klebt_vorn and not klebt_hinten):
+                # PDF: laeuft ein Name ueber einen Zeilenumbruch, kommt der
+                # Platzhalter dorthin, wo ein Zeichen direkt an ihm haengt --
+                # "[TELEFON_1], siehe" statt "[TELEFON_1] , siehe". Haengt nur
+                # vorn etwas dran ("(Prof. ..."), bleibt er vorn.
+                neue[s1] = ersatz + danach
+                neue[s0] = davor
+            else:
+                # Word: Ersatz uebernimmt die Formatierung des Namensanfangs.
+                neue[s1] = neue[s1][o1 + 1:]
+                neue[s0] = neue[s0][:o0] + ersatz
+            verschluckt.update(range(s0, s1))
+    return neue, verschluckt
+
+
+# ============================================================
+# Zusammenfuehren und zaehlen
+# ============================================================
+
+def fuehre_zusammen(*listen):
+    """Fuehrt Trefferlisten zusammen. Bei gleichem Text gewinnt die erste
+    Liste (Reihenfolge beim Aufruf: Regeln vor KI -- eine per Regel erkannte
+    E-Mail-Adresse soll nicht vom Modell zur 'Firma' umgedeutet werden)."""
+    ergebnis = []
+    gesehen = {}
+    for liste in listen:
+        for e in liste:
+            k = schluessel_fuer(e.text)
+            if not k:
+                continue
+            if k in gesehen:
+                # Ein nicht angekreuzter Regel-Vorschlag (REGELN_VORSCHLAG)
+                # darf einen sicheren Treffer der KI nicht verdraengen.
+                alt = gesehen[k]
+                if not ergebnis[alt].aktiv and e.aktiv:
+                    ergebnis[alt] = e
+                continue
+            gesehen[k] = len(ergebnis)
+            ergebnis.append(e)
+    return ergebnis
+
+
+def zaehle_vorkommen(eintraege, text):
+    """Traegt in jeden Eintrag ein, wie oft er im Text ersetzt wuerde -- mit
+    genau dem Muster, das spaeter auch ersetzt (laengste Form gewinnt). Was
+    hier 0 ergibt, wird vollstaendig von einer laengeren Form abgedeckt."""
+    for e in eintraege:
+        e.anzahl = 0
+    nach_text = {schluessel_fuer(e.text): e for e in eintraege}
+    muster = _muster_fuer_begriffe([(e.text, e.typ) for e in eintraege],
+                                   genitiv_typen=("PERSON", "ORT", "FIRMA"))
+    for m in muster.finditer(text):
+        k = schluessel_fuer(m.group(0))
+        e = nach_text.get(k) or (nach_text.get(k[:-1]) if k.endswith("s") else None)
+        if e:
+            e.anzahl += 1
+    return eintraege
+
+
+def sortiere_fuer_anzeige(eintraege):
+    reihenfolge = {t: i for i, t in enumerate(TYPEN)}
+    return sorted(eintraege, key=lambda e: (reihenfolge.get(e.typ, 99), e.text.casefold()))
+
+
+# ============================================================
+# Kontrollpruefung
+# ============================================================
+
+def finde_reste(text, eintraege, max_fundstellen=30):
+    """
+    Sucht im FERTIGEN anonymisierten Text nach Ueberbleibseln.
+
+    Zwei Stufen, getrennt ausgewiesen (dazu unten die Hausnummer):
+      "sicher":   ein Begriff steht noch genau so da -- das darf nicht sein,
+                  dann ist beim Ersetzen etwas schiefgegangen.
+      "moeglich": ein Begriff steckt in einem laengeren Wort ("Kieler",
+                  "Mustermann-Verfahren"). Das ersetzt das Programm bewusst
+                  nicht automatisch, ein Mensch sollte es aber sehen.
+    """
+    aktive = [e for e in eintraege if e.aktiv and e.platzhalter]
+    sicher, moeglich = [], []
+    if not aktive:
+        return sicher, moeglich
+
+    muster = _muster_fuer_begriffe([(e.text, e.typ) for e in aktive],
+                                   genitiv_typen=("PERSON", "ORT", "FIRMA"))
+    for m in muster.finditer(text):
+        sicher.append((normalisiere_leerraum(m.group(0)), _umgebung(text, m.start(), m.end())))
+        if len(sicher) >= max_fundstellen:
+            break
+
+    # Hausnummer hinter einer ersetzten Adresse ("[ADRESSE_1] 40"): die
+    # Strasse war nur ohne Nummer erkannt (z.B. OCR-verstuemmelt, Maggy-Issue #130).
+    for m in _HAUSNUMMER_REST.finditer(text):
+        moeglich.append((normalisiere_leerraum(m.group(0)), _umgebung(text, m.start(), m.end())))
+        if len(moeglich) >= max_fundstellen:
+            return sicher, moeglich
+
+    gesehen = set()
+    for e in aktive:
+        if len(e.text) < 4:
+            continue
+        woerter = [re.escape(w) for w in e.text.split(" ")]
+        for m in re.finditer(r"\w*" + r"\s+".join(woerter) + r"\w*", text, re.I):
+            wort = normalisiere_leerraum(m.group(0))
+            if schluessel_fuer(wort) == schluessel_fuer(e.text) or wort.casefold() in gesehen:
+                continue
+            # Kurzer Begriff tief in einem ganz anderen Wort ("Lang" in
+            # "Verlangen") ist kein sinnvoller Hinweis.
+            if len(e.text) < 6 and not wort.casefold().startswith(e.text.casefold()):
+                continue
+            gesehen.add(wort.casefold())
+            moeglich.append((wort, _umgebung(text, m.start(), m.end())))
+            if len(moeglich) >= max_fundstellen:
+                return sicher, moeglich
+    return sicher, moeglich
+
+
+# ---------- Aehnliche Schreibweisen (Maggy-Issue #130, Punkt 3) ----------
+#
+# Nach einer Texterkennung steht derselbe Name oft einmal richtig und einmal
+# verstuemmelt da ("M\u00fcnchen" / "Munchen" / "Minchen", "Musterstra\u00dfe" /
+# "Musterstrage"). Ersetzt wird nur die bekannte Schreibweise; die
+# Kontrollpruefung meldet die anderen als "aehnlich". Automatisch ersetzt
+# wird bewusst nichts: "Kieler" ist nicht "Kiel", und jede Variante braucht
+# fuer den eindeutigen Rueckweg ihren eigenen Platzhalter.
+
+_OCR_GLEICH = str.maketrans({"\u00e4": "a", "\u00e1": "a", "\u00e0": "a", "\u00e2": "a",
+                             "\u00f6": "o", "\u00f3": "o", "\u00f2": "o", "\u00f4": "o",
+                             "\u00fc": "u", "\u00fa": "u", "\u00f9": "u", "\u00fb": "u",
+                             "\u00e9": "e", "\u00e8": "e", "\u00ea": "e", "\u00ed": "i"})
+AEHNLICH_MINDESTLAENGE = 5
+
+
+def _ocr_form(wort):
+    """Vereinheitlicht, was die Texterkennung typisch verwechselt."""
+    return wort.casefold().replace("\u00df", "ss").translate(_OCR_GLEICH)
+
+
+def _hoechstens_abstand(a, b, grenze):
+    """True, wenn a und b hoechstens `grenze` Einfuege-/Loesch-/Tausch-
+    Schritte auseinanderliegen (Levenshtein mit fruehem Abbruch)."""
+    if abs(len(a) - len(b)) > grenze:
+        return False
+    vorher = list(range(len(b) + 1))
+    for i, ca in enumerate(a, 1):
+        jetzt = [i]
+        for j, cb in enumerate(b, 1):
+            jetzt.append(min(vorher[j] + 1, jetzt[j - 1] + 1, vorher[j - 1] + (ca != cb)))
+        if min(jetzt) > grenze:
+            return False
+        vorher = jetzt
+    return vorher[-1] <= grenze
+
+
+def finde_aehnliche(text, eintraege, max_fundstellen=30):
+    """Woerter im FERTIGEN Text, die einem ersetzten Begriff (bzw. einem
+    Wort daraus, ab 5 Buchstaben) aehnlich, aber nicht gleich sind.
+    Liste von (wort, begriff, umgebung). Erlaubt: Umlaute/\u00df/Akzente
+    vertauscht, dazu 1 Abweichung (bis 8 Buchstaben) bzw. 2 (laenger)."""
+    vorlagen = {}   # Wort aus einem Begriff -> Begriff
+    for e in eintraege:
+        if not (e.aktiv and e.platzhalter):
+            continue
+        for w in re.findall(r"[^\W\d_]+", e.text):
+            if len(w) >= AEHNLICH_MINDESTLAENGE:
+                vorlagen.setdefault(w, e.text)
+    if not vorlagen:
+        return []
+    vorlagen_form = [(w, _ocr_form(w), begriff) for w, begriff in vorlagen.items()]
+    bekannt = {w.casefold() for w in vorlagen}
+
+    funde, gesehen = [], set()
+    for m in re.finditer(r"[^\W\d_]{%d,}" % (AEHNLICH_MINDESTLAENGE - 1), text):
+        wort = m.group(0)
+        k = wort.casefold()
+        if k in gesehen or k in bekannt:
+            continue
+        form = _ocr_form(wort)
+        for vorlage, vorlage_form, begriff in vorlagen_form:
+            grenze = 1 if len(vorlage_form) <= 8 else 2
+            if form == vorlage_form or _hoechstens_abstand(form, vorlage_form, grenze):
+                # Ableitungen ("Kieler" zu "Kiel") sind kein OCR-Fehler; die
+                # meldet schon die Stufe "moeglich".
+                if form.startswith(vorlage_form) and form != vorlage_form:
+                    continue
+                gesehen.add(k)
+                funde.append((wort, begriff, _umgebung(text, m.start(), m.end())))
+                break
+        if len(funde) >= max_fundstellen:
+            break
+    return funde
+
+
+_HAUSNUMMER_REST = re.compile(r"\[ADRESSE_\d+[A-Z]?\]\s+\d{1,4}(?:\s?[a-zA-Z])?(?!\w|[.,]\d)")
+
+
+def _umgebung(text, start, ende, breite=40):
+    a, b = max(0, start - breite), min(len(text), ende + breite)
+    ausschnitt = normalisiere_leerraum(text[a:b])
+    return ("\u2026" if a > 0 else "") + ausschnitt + ("\u2026" if b < len(text) else "")
+
+
+# ============================================================
+# Schluesseldatei
+# ============================================================
+
+SCHLUESSEL_VERSION = 1
+
+
+def speichere_schluessel(pfad, eintraege, quelle_datei=""):
+    daten = {
+        "version": SCHLUESSEL_VERSION,
+        "hinweis": ("VERTRAULICH - diese Datei enth\u00e4lt die Originalangaben und darf "
+                    "nicht weitergegeben oder in eine KI hochgeladen werden."),
+        "erstellt": datetime.datetime.now().isoformat(timespec="seconds"),
+        "quelle": os.path.basename(quelle_datei or ""),
+        "eintraege": [e.als_dict() for e in eintraege if e.aktiv and e.platzhalter],
+    }
+    os.makedirs(os.path.dirname(os.path.abspath(pfad)), exist_ok=True)
+    # Erst in eine Nachbardatei schreiben, dann umbenennen: bricht das
+    # Schreiben ab (Platte voll, Absturz), bleibt ein vorhandener Schluessel
+    # unversehrt. Ein kaputter Schluessel waere nicht wiederherstellbar.
+    temp = pfad + ".tmp"
+    with open(temp, "w", encoding="utf-8") as f:
+        json.dump(daten, f, ensure_ascii=False, indent=2)
+    os.replace(temp, pfad)
+    return pfad
+
+
+def lade_schluessel(pfad):
+    """Gibt (eintraege, info) zurueck. Wirft ValueError mit verstaendlicher
+    Meldung, wenn die Datei kein Schluessel ist."""
+    try:
+        with open(pfad, encoding="utf-8") as f:
+            daten = json.load(f)
+        roh = daten["eintraege"]
+    except (OSError, ValueError, KeyError, TypeError) as e:
+        raise ValueError(f"Das ist keine g\u00fcltige Schl\u00fcsseldatei ({e}).")
+    eintraege = []
+    for r in roh:
+        if not isinstance(r, dict) or not r.get("platzhalter") or r.get("original") is None:
+            continue
+        e = Eintrag(r["original"], r.get("typ", "BEGRIFF"), quelle="schluessel",
+                    platzhalter=r["platzhalter"])
+        e.text = r["original"]   # Original zeichengenau, ohne Leerraum-Normalisierung
+        eintraege.append(e)
+    info = {"erstellt": daten.get("erstellt", ""), "quelle": daten.get("quelle", "")}
+    return eintraege, info
+
+
+def liste_schluessel(ordner):
+    """Alle Schluesseldateien im Ordner, neueste zuerst: [(pfad, anzeige)]."""
+    if not os.path.isdir(ordner):
+        return []
+    treffer = []
+    for name in os.listdir(ordner):
+        if not name.lower().endswith(".json"):
+            continue
+        pfad = os.path.join(ordner, name)
+        try:
+            _, info = lade_schluessel(pfad)
+        except ValueError:
+            continue
+        try:
+            zeit = datetime.datetime.fromisoformat(info["erstellt"])
+            zeit_text = zeit.strftime("%d.%m.%Y %H:%M")
+        except (ValueError, TypeError):
+            zeit, zeit_text = datetime.datetime.fromtimestamp(os.path.getmtime(pfad)), "?"
+        titel = os.path.splitext(info["quelle"] or name)[0]
+        treffer.append((zeit, pfad, f"{titel}  ({zeit_text})"))
+    treffer.sort(reverse=True)
+    # Gleiche Anzeigenamen eindeutig machen (Auswahlliste braucht Eindeutigkeit)
+    ergebnis, gesehen = [], {}
+    for _, pfad, anzeige in treffer:
+        gesehen[anzeige] = gesehen.get(anzeige, 0) + 1
+        if gesehen[anzeige] > 1:
+            anzeige = f"{anzeige} #{gesehen[anzeige]}"
+        ergebnis.append((pfad, anzeige))
+    return ergebnis
+
+
+def freier_pfad(pfad):
+    """Haengt _2, _3 ... an, falls die Datei schon existiert -- es wird nie
+    etwas ueberschrieben."""
+    if not os.path.exists(pfad):
+        return pfad
+    stamm, endung = os.path.splitext(pfad)
+    n = 2
+    while os.path.exists(f"{stamm}_{n}{endung}"):
+        n += 1
+    return f"{stamm}_{n}{endung}"
+
+
+KI_HINWEIS = (
+    "Hinweis zum folgenden Dokument: Namen, Firmen, Adressen und \u00e4hnliche Angaben "
+    "wurden durch Platzhalter in eckigen Klammern ersetzt, zum Beispiel [PERSON_1] oder "
+    "[FIRMA_2]. Bitte \u00fcbernimm diese Platzhalter in deiner Antwort immer exakt und "
+    "unver\u00e4ndert (mit eckigen Klammern, Unterstrich und Nummer), \u00fcbersetze sie nicht "
+    "und erfinde keine neuen. Platzhalter mit gleicher Nummer und zus\u00e4tzlichem Buchstaben "
+    "(z. B. [PERSON_1] und [PERSON_1B]) bezeichnen dieselbe Person oder Firma in anderer "
+    "Schreibweise."
+)

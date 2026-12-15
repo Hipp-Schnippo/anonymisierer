@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+build/
+dist/
+tessdata/
+*.log
+anonymisierer_config.json
+schluessel/
+selbsttest_ergebnis.txt
+.pytest_cache/

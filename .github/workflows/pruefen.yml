@@ -1,0 +1,43 @@
+# Automatische Prüfung bei jedem Push:
+#   1. Linux: pyflakes und Tests
+#   2. Windows: exe bauen und mit dem Selbsttest prüfen
+# Die zip für die Kolleginnen entsteht erst beim Release (release.yml).
+name: Prüfen
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pruefen-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - name: Pakete installieren
+        run: pip install -r requirements-dev.txt
+      - name: Tesseract-Sprachdaten (für den Scan-Test)
+        run: sudo apt-get update -q && sudo apt-get install -y -q tesseract-ocr-deu tesseract-ocr-eng
+      - name: pyflakes
+        run: python -m pyflakes *.py tests/*.py
+      - name: Tests
+        run: python -m pytest -rs
+
+  exe:
+    needs: tests
+    # exe-bauen.yml verlangt write (nur für das Anhängen an ein Release, das
+    # hier nicht passiert). Ein aufgerufener Ablauf darf nicht mehr Rechte
+    # verlangen als der Aufrufer gibt, sonst startet der Lauf gar nicht.
+    permissions:
+      contents: write
+    uses: ./.github/workflows/exe-bauen.yml

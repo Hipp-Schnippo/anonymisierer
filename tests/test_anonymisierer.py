@@ -1,0 +1,700 @@
+# -*- coding: utf-8 -*-
+"""
+test_anonymisierer.py
+
+Automatische Tests fuer den Anonymisierer (ohne Oberflaeche).
+Aufruf:   python test_anonymisierer.py
+
+Die wichtigsten Tests sind so gebaut, dass sie SCHEITERN koennen, wenn etwas
+durchrutscht: Nach dem Anonymisieren wird die komplette Ausgabedatei -- jede
+Datei im Word-Archiv, der Text des PDFs mit drei verschiedenen Leseprogrammen --
+nach den Originalnamen durchsucht.
+Alle Namen und Daten hier sind frei erfunden.
+"""
+
+import http.server
+import io
+import json
+import os
+import shutil
+import subprocess
+import tempfile
+import threading
+import unittest
+import zipfile
+
+import anonymisierer_kern as kern
+import anonymisierer_llm as llm
+from anonymisierer_dateien import oeffne_dokument, lies_text
+
+VERTRAG = """Lizenzvertrag
+
+zwischen
+
+der Nordlicht Sensorik GmbH, Hafenstraße 12, 24103 Kiel, vertreten durch den \
+Geschäftsführer Dr. Jonas Petersen, eingetragen beim Amtsgericht Kiel unter HRB 12345 KI
+- nachfolgend "Lizenznehmer" -
+
+und
+
+der Beispiel-Universität zu Kiel, vertreten durch Frau Prof. Dr. Maria Lindqvist
+- nachfolgend "Lizenzgeber" -
+
+§ 1 Gegenstand
+Der Lizenzgeber ist Inhaber der Patentanmeldung EP 23456789.1 (interne Nummer IPR_2099_0159) \
+zum Verfahren "AquaSense". Herr Petersen hat die Erfindung am 12.03.2025 geprüft.
+Petersens Stellungnahme liegt bei. Die Nordlicht Sensorik zahlt 25.000,00 EUR.
+
+§ 2 Kontakt
+Rückfragen an j.petersen@nordlicht-sensorik.example oder Tel.: +49 431 555-0123, \
+siehe auch www.nordlicht-sensorik.example. Bankverbindung: IBAN DE89 3704 0044 0532 0130 00.
+Gerichtsstand ist Kiel. Die Kieler Niederlassung bleibt bestehen.
+"""
+
+# Das wuerde das Sprachmodell liefern (Namen kann keine Regel finden).
+KI_TREFFER = [
+    ("Nordlicht Sensorik GmbH", "FIRMA"), ("Dr. Jonas Petersen", "PERSON"),
+    ("Beispiel-Universität zu Kiel", "FIRMA"), ("Prof. Dr. Maria Lindqvist", "PERSON"),
+    ("AquaSense", "BEGRIFF"),
+]
+GEHEIM = ["Petersen", "Lindqvist", "Nordlicht", "Hafenstra", "24103", "Beispiel-Univ",
+          "HRB 12345", "23456789", "IPR_2099", "AquaSense", "j.petersen", "555-0123",
+          "DE89", "0532"]
+
+
+def baue_eintraege(text, typen=None):
+    typen = typen or [t for _, ts, an in kern.KATEGORIEN if an for t in ts]
+    regel = kern.finde_regel_treffer(text, typen)
+    ki = [kern.Eintrag(t, typ, quelle="ki") for t, typ in KI_TREFFER]
+    eintraege = kern.fuehre_zusammen(regel, ki)
+    eintraege = kern.leite_schreibweisen_ab(eintraege, text)
+    kern.zaehle_vorkommen(eintraege, text)
+    return kern.vergib_platzhalter(eintraege, text=text)
+
+
+class KernTests(unittest.TestCase):
+
+    def test_regeln_finden_feste_muster(self):
+        typen = list(kern.TYPEN)
+        gefunden = {(e.typ, e.text) for e in kern.finde_regel_treffer(VERTRAG, typen)}
+        for erwartet in [("EMAIL", "j.petersen@nordlicht-sensorik.example"),
+                         ("TELEFON", "+49 431 555-0123"),
+                         ("WEB", "www.nordlicht-sensorik.example"),
+                         ("BANK", "DE89 3704 0044 0532 0130 00"),
+                         ("REGISTER", "HRB 12345 KI"),
+                         ("AKTENZEICHEN", "EP 23456789.1"),
+                         ("AKTENZEICHEN", "IPR_2099_0159"),
+                         ("ADRESSE", "Hafenstraße 12"),
+                         ("ADRESSE", "24103 Kiel"), ("ORT", "Kiel"),
+                         ("BETRAG", "25.000,00 EUR"), ("DATUM", "12.03.2025")]:
+            self.assertIn(erwartet, gefunden)
+
+    def test_betraege_und_daten_standardmaessig_aus(self):
+        texte = {e.text for e in baue_eintraege(VERTRAG)}
+        self.assertNotIn("25.000,00 EUR", texte)
+        self.assertNotIn("12.03.2025", texte)
+
+    def test_kurzformen_werden_abgeleitet_und_gruppiert(self):
+        nach_text = {e.text: e for e in baue_eintraege(VERTRAG)}
+        self.assertIn("Petersen", nach_text)                 # "Herr Petersen" steht allein im Text
+        self.assertIn("Nordlicht Sensorik", nach_text)       # ohne "GmbH"
+        self.assertNotIn("Lindqvist", nach_text)             # kommt nie allein vor -> nicht noetig
+        lang = nach_text["Dr. Jonas Petersen"].platzhalter
+        kurz = nach_text["Petersen"].platzhalter
+        self.assertEqual(lang[:-1], kurz[:-2])               # gleiche Nummer ...
+        self.assertNotEqual(lang, kurz)                      # ... aber eigener Platzhalter
+        # Nummerierung in Lesereihenfolge: zuerst genannte Firma/Person ist Nr. 1
+        self.assertEqual(nach_text["Nordlicht Sensorik GmbH"].platzhalter, "[FIRMA_1]")
+        self.assertEqual(lang, "[PERSON_1]")
+        self.assertEqual(nach_text["Prof. Dr. Maria Lindqvist"].platzhalter, "[PERSON_2]")
+
+    def test_hin_und_zurueck_ist_zeichengenau(self):
+        eintraege = baue_eintraege(VERTRAG)
+        anonym = kern.baue_anonymisierer(eintraege).auf_text(VERTRAG)
+        for wort in GEHEIM:
+            self.assertNotIn(wort, anonym)
+        zurueck = kern.baue_rueckuebersetzer(eintraege)
+        self.assertEqual(zurueck.auf_text(anonym), VERTRAG)
+        self.assertEqual(zurueck.unbekannt, {})
+
+    def test_wortgrenzen_und_genitiv(self):
+        eintraege = baue_eintraege(VERTRAG)
+        anonym = kern.baue_anonymisierer(eintraege).auf_text(VERTRAG)
+        self.assertIn("Kieler Niederlassung", anonym)        # "Kiel" nicht mitten im Wort ersetzt
+        self.assertRegex(anonym, r"\[PERSON_\d+B?\]s Stellungnahme")   # Genitiv-s bleibt
+        sicher, moeglich = kern.finde_reste(anonym, eintraege)
+        self.assertEqual(sicher, [])
+        self.assertTrue(any(w == "Kieler" for w, _ in moeglich))  # ... wird aber gemeldet
+
+    def test_rueckuebersetzung_toleriert_ki_schreibweisen(self):
+        eintraege = [kern.Eintrag("Dr. Jonas Petersen", "PERSON", platzhalter="[PERSON_1]"),
+                     kern.Eintrag("Petersen", "PERSON", platzhalter="[PERSON_1B]"),
+                     kern.Eintrag("Nordlicht Sensorik GmbH", "FIRMA", platzhalter="[FIRMA_1]")]
+        r = kern.baue_rueckuebersetzer(eintraege)
+        antwort = ("**\\[PERSON\\_1\\]** vertritt die [firma_1]. [Person 1B] haftet; "
+                   "PERSON_1 unterschreibt. [ FIRMA_1 ]s Pflichten, [PERSON_9] ist unbekannt.")
+        erwartet = ("**Dr. Jonas Petersen** vertritt die Nordlicht Sensorik GmbH. Petersen haftet; "
+                    "Dr. Jonas Petersen unterschreibt. Nordlicht Sensorik GmbHs Pflichten, "
+                    "[PERSON_9] ist unbekannt.")
+        self.assertEqual(r.auf_text(antwort), erwartet)
+        self.assertEqual(r.unbekannt, {"[PERSON_9]": 1})
+
+    def test_segmente_ueber_grenzen(self):
+        eintraege = kern.vergib_platzhalter([kern.Eintrag("Jonas Petersen", "PERSON"),
+                                             kern.Eintrag("Mustermann", "PERSON")])
+        e = kern.baue_anonymisierer(eintraege)
+        neue, verschluckt = kern.ersetze_in_segmenten(
+            ["Herr Jo", "nas", "Petersen und", " Frau Muster-", "mann."], ["", " ", "", ""],
+            e, weich=[False, False, False, True, False])
+        self.assertEqual("".join(neue), "Herr [PERSON_1] und Frau [PERSON_2].")
+        self.assertEqual(verschluckt, {0, 1, 3})
+
+    def test_vorhandener_schluessel_wird_weiterverwendet(self):
+        alt = [kern.Eintrag("Dr. Jonas Petersen", "PERSON", platzhalter="[PERSON_1]")]
+        neu = kern.vergib_platzhalter([kern.Eintrag("Dr. Jonas Petersen", "PERSON"),
+                                       kern.Eintrag("Maria Lindqvist", "PERSON"),
+                                       kern.Eintrag("Petersen", "PERSON")], vorhandene=alt)
+        self.assertEqual([e.platzhalter for e in neu], ["[PERSON_1]", "[PERSON_2]", "[PERSON_1B]"])
+
+    def test_schluesseldatei(self):
+        eintraege = baue_eintraege(VERTRAG)
+        with tempfile.TemporaryDirectory() as ordner:
+            pfad = kern.speichere_schluessel(os.path.join(ordner, "s", "a.json"), eintraege, "Vertrag.pdf")
+            geladen, info = kern.lade_schluessel(pfad)
+            self.assertEqual({(e.platzhalter, e.text) for e in geladen},
+                             {(e.platzhalter, e.text) for e in eintraege if e.aktiv})
+            self.assertEqual(info["quelle"], "Vertrag.pdf")
+            self.assertEqual(len(kern.liste_schluessel(os.path.dirname(pfad))), 1)
+            with open(os.path.join(ordner, "kaputt.json"), "w") as f:
+                f.write("{")
+            with self.assertRaises(ValueError):
+                kern.lade_schluessel(os.path.join(ordner, "kaputt.json"))
+
+
+# ------------------------------------------------------------
+# Word
+# ------------------------------------------------------------
+
+class RegelLueckenTests(unittest.TestCase):
+    """Issue #130: Reste aus einem eingescannten Vertrag (erfundene Daten)."""
+
+    def _treffer(self, text):
+        return {(e.typ, e.text): e.aktiv for e in kern.finde_regel_treffer(text, list(kern.TYPEN))}
+
+    def test_aktenzeichen_ohne_de(self):
+        t = self._treffer("Tabelle: 10 2099 123 456.7 | 102099 123 456.7 | 10 2099 123 456")
+        self.assertTrue(t[("AKTENZEICHEN", "10 2099 123 456.7")])
+        self.assertTrue(t[("AKTENZEICHEN", "102099 123 456.7")])
+        # ohne Pruefziffer und ohne DE zu unsicher
+        self.assertNotIn(("AKTENZEICHEN", "10 2099 123 456"), t)
+
+    def test_abgekuerzte_monate(self):
+        t = self._treffer("signed Sept. 17, 2099, geändert am 3. Okt. 2099 und Jan 3, 2099")
+        for datum in ("Sept. 17, 2099", "3. Okt. 2099", "Jan 3, 2099"):
+            self.assertIn(("DATUM", datum), t)
+        self.assertIn(("DATUM", "5. Januar 2099"), self._treffer("am 5. Januar 2099"))
+
+    def test_kennungen_und_dateinamen_nur_als_vorschlag(self):
+        t = self._treffer("Vertrag V123456, Az. ABC1-14F12345, Datei V123456-2099012345.doc, "
+                          "IPR_2099_0001-Vertrag.docx")
+        self.assertFalse(t[("AKTENZEICHEN", "V123456")])
+        self.assertFalse(t[("AKTENZEICHEN", "ABC1-14F12345")])
+        self.assertFalse(t[("AKTENZEICHEN", "V123456-2099012345.doc")])
+        # der Dateiname verdraengt die sichere IPR-Nummer nicht
+        self.assertTrue(t[("AKTENZEICHEN", "IPR_2099_0001")])
+
+    def test_vorschlag_verdraengt_ki_treffer_nicht(self):
+        regel = [kern.Eintrag("ABC1-14F12345", "AKTENZEICHEN", quelle="regel", aktiv=False)]
+        ki = [kern.Eintrag("ABC1-14F12345", "FIRMA", quelle="ki")]
+        e, = kern.fuehre_zusammen(regel, ki)
+        self.assertTrue(e.aktiv)
+        self.assertEqual(e.typ, "FIRMA")
+
+    def test_aehnliche_schreibweisen_werden_gemeldet(self):
+        eintraege = [kern.Eintrag("München", "ORT", quelle="ki"),
+                     kern.Eintrag("Musterstraße 12", "ADRESSE", quelle="ki"),
+                     kern.Eintrag("Nordlicht Sensorik GmbH", "FIRMA", quelle="ki"),
+                     kern.Eintrag("Kiel", "ORT", quelle="ki")]
+        kern.vergib_platzhalter(eintraege)
+        text = ("Sitz in Munchen (auch Minchen), Musterstrage 12, Nordlicht Sensorlk GmbH. "
+                "Kieler Woche, Sensoren, Nordlichter, Mannheim, [ORT_1].")
+        funde = {w: b for w, b, _ in kern.finde_aehnliche(text, eintraege)}
+        self.assertEqual(funde["Munchen"], "München")
+        self.assertEqual(funde["Minchen"], "München")
+        self.assertEqual(funde["Musterstrage"], "Musterstraße 12")
+        self.assertEqual(funde["Sensorlk"], "Nordlicht Sensorik GmbH")
+        # Ableitungen und Fremdes nicht ("Kieler" meldet schon "moeglich")
+        for wort in ("Kieler", "Sensoren", "Nordlichter", "Mannheim"):
+            self.assertNotIn(wort, funde)
+
+    def test_hausnummer_hinter_ersetzter_strasse(self):
+        eintraege = [kern.Eintrag("Musterstrage", "ADRESSE", quelle="ki")]
+        kern.vergib_platzhalter(eintraege)
+        _, moeglich = kern.finde_reste("Sitz: [ADRESSE_1] 40, 24103 [ORT_1]", eintraege)
+        self.assertIn("[ADRESSE_1] 40", [w for w, _ in moeglich])
+        _, ohne = kern.finde_reste("Sitz: [ADRESSE_1], Kiel", eintraege)
+        self.assertEqual([w for w, _ in ohne if w.startswith("[ADRESSE")], [])
+
+
+def baue_test_docx(pfad):
+    import docx
+    from docx.shared import Inches
+    from PIL import Image
+    dok = docx.Document()
+    dok.core_properties.author = "Jonas Petersen"
+    dok.core_properties.last_modified_by = "Maria Lindqvist"
+    dok.core_properties.title = "Lizenzvertrag Nordlicht"
+    dok.sections[0].header.paragraphs[0].text = "Nordlicht Sensorik GmbH – vertraulich"
+    dok.sections[0].footer.paragraphs[0].text = "Kontakt: j.petersen@nordlicht-sensorik.example"
+    for zeile in VERTRAG.split("\n"):
+        dok.add_paragraph(zeile)
+    # Name ueber drei unterschiedlich formatierte Abschnitte verteilt
+    p = dok.add_paragraph("Unterzeichnet von ")
+    p.add_run("Dr. Jo").bold = True
+    p.add_run("nas Peter")
+    p.add_run("sen").italic = True
+    p.add_run(" in Kiel.")
+    # Name mit Zeilenumbruch mittendrin
+    p = dok.add_paragraph()
+    lauf = p.add_run("Prof. Dr. Maria")
+    lauf.add_break()
+    p.add_run("Lindqvist (Lizenzgeber)")
+    tabelle = dok.add_table(rows=1, cols=2)
+    tabelle.cell(0, 0).text = "Ansprechpartner"
+    tabelle.cell(0, 1).text = "Dr. Jonas Petersen, Hafenstraße 12"
+    kommentar_lauf = dok.paragraphs[0].runs[0]
+    dok.add_comment(kommentar_lauf, text="Bitte mit Herrn Petersen abstimmen", author="Maria Lindqvist",
+                    initials="ML")
+    bild = io.BytesIO()
+    Image.new("RGB", (120, 40), (155, 10, 125)).save(bild, "PNG")
+    bild.seek(0)
+    dok.add_picture(bild, width=Inches(1))
+    dok.save(pfad)
+
+    # Nachverfolgte Loeschung von Hand einfuegen (kann python-docx nicht)
+    with zipfile.ZipFile(pfad) as z:
+        inhalte = {n: z.read(n) for n in z.namelist()}
+    geloescht = ('<w:p><w:del w:id="900" w:author="Jonas Petersen" w:date="2026-01-01T00:00:00Z">'
+                 '<w:r><w:delText>Alt: Vertreter war Lindqvist</w:delText></w:r></w:del></w:p>')
+    xml = inhalte["word/document.xml"].decode("utf-8")
+    inhalte["word/document.xml"] = xml.replace("<w:sectPr", geloescht + "<w:sectPr", 1).encode("utf-8")
+    inhalte["docProps/thumbnail.jpeg"] = b"JPEG mit Petersen im Bild"
+    with zipfile.ZipFile(pfad, "w", zipfile.ZIP_DEFLATED) as z:
+        for n, d in inhalte.items():
+            z.writestr(n, d)
+
+
+class WordTests(unittest.TestCase):
+
+    def setUp(self):
+        self.ordner = tempfile.mkdtemp()
+        self.original = os.path.join(self.ordner, "vertrag.docx")
+        baue_test_docx(self.original)
+
+    def tearDown(self):
+        shutil.rmtree(self.ordner, ignore_errors=True)
+
+    def test_word_hin_und_zurueck(self):
+        import docx
+        dok = oeffne_dokument(self.original)
+        for wort in ("Dr. Jonas Petersen in Kiel", "Maria Lindqvist (Lizenzgeber)",
+                     "vertraulich", "Alt: Vertreter war Lindqvist", "Hafenstraße 12",
+                     "Bitte mit Herrn Petersen"):
+            self.assertIn(wort, dok.text)           # Kopfzeile, Tabelle, Kommentar, Geloeschtes gelesen
+        self.assertEqual(dok.bilder, 1)
+        eintraege = baue_eintraege(dok.text)
+
+        anonym = os.path.join(self.ordner, "vertrag_anonym.docx")
+        ersetzer = kern.baue_anonymisierer(eintraege)
+        statistik = dok.schreibe(anonym, ersetzer)
+        self.assertEqual(statistik["bilder_entfernt"], 1)
+        self.assertGreater(ersetzer.gesamt(), 15)
+
+        # Kernpruefung: KEINE Datei im Archiv enthaelt noch einen Originalnamen --
+        # weder Text noch Eigenschaften, Kommentar-Autoren, Vorschaubild.
+        with zipfile.ZipFile(anonym) as z:
+            self.assertNotIn("docProps/thumbnail.jpeg", z.namelist())
+            self.assertFalse([n for n in z.namelist() if n.startswith("word/media/")])
+            for name in z.namelist():
+                roh = z.read(name)
+                for wort in GEHEIM + ["Maria", "Jonas"]:
+                    self.assertNotIn(wort.encode("utf-8"), roh, f"{wort!r} noch in {name}")
+        sicher, _ = kern.finde_reste(lies_text(anonym), eintraege)
+        self.assertEqual(sicher, [])
+
+        # Datei muss sich weiterhin als Word-Dokument oeffnen lassen, Format erhalten
+        neu = docx.Document(anonym)
+        fett = [r for p in neu.paragraphs for r in p.runs if r.bold]
+        self.assertTrue(any("[PERSON_" in r.text for r in fett))
+        self.assertEqual(len(neu.tables), 1)
+
+        # Zurueck: Text identisch zum Original
+        zurueck = os.path.join(self.ordner, "vertrag_zurueck.docx")
+        r = kern.baue_rueckuebersetzer(eintraege)
+        oeffne_dokument(anonym).schreibe(zurueck, r, bereinigen=False)
+        self.assertEqual(r.unbekannt, {})
+        erwartet = dok.text.replace("Dr. Maria Lindqvist", "Dr. Maria Lindqvist")
+        self.assertEqual(kern.normalisiere_leerraum(lies_text(zurueck)),
+                         kern.normalisiere_leerraum(erwartet))
+
+    def test_platzhalter_von_word_zerteilt(self):
+        """Word zerlegt '[PERSON_1]' gern in mehrere Abschnitte (Rechtschreibpruefung)."""
+        import docx
+        pfad = os.path.join(self.ordner, "antwort.docx")
+        dok = docx.Document()
+        p = dok.add_paragraph("Haftung: ")
+        for stueck in ("[PER", "SON", "_1", "] und [FIRMA_1]."):
+            p.add_run(stueck)
+        dok.save(pfad)
+        eintraege = [kern.Eintrag("Dr. Jonas Petersen", "PERSON", platzhalter="[PERSON_1]"),
+                     kern.Eintrag("Nordlicht Sensorik GmbH", "FIRMA", platzhalter="[FIRMA_1]")]
+        ziel = os.path.join(self.ordner, "antwort_original.docx")
+        oeffne_dokument(pfad).schreibe(ziel, kern.baue_rueckuebersetzer(eintraege), bereinigen=False)
+        self.assertIn("Haftung: Dr. Jonas Petersen und Nordlicht Sensorik GmbH.", lies_text(ziel))
+
+
+# ------------------------------------------------------------
+# PDF
+# ------------------------------------------------------------
+
+def baue_test_pdf(pfad):
+    import pymupdf
+    dok = pymupdf.open()
+    seite = dok.new_page()
+    y = 72
+    for zeile in VERTRAG.split("\n"):
+        # lange Zeilen umbrechen wie ein echter Vertrag (Namen koennen ueber Zeilen laufen)
+        while zeile:
+            stueck, zeile = zeile[:78], zeile[78:]
+            if zeile and " " in stueck:
+                schnitt = stueck.rfind(" ")
+                stueck, zeile = stueck[:schnitt], stueck[schnitt + 1:] + zeile
+            seite.insert_text((72, y), stueck, fontsize=10, fontname="tiro")
+            y += 13
+        y += 4
+    # Silbentrennung und Name ueber Zeilenumbruch
+    seite.insert_text((72, y + 10), "Zustimmung durch Frau Prof. Dr. Maria Lind-", fontsize=10, fontname="helv")
+    seite.insert_text((72, y + 23), "qvist und Herrn Dr. Jonas", fontsize=10, fontname="helv")
+    seite.insert_text((72, y + 36), "Petersen erforderlich.", fontsize=10, fontname="hebo")
+    seite.draw_line((72, y + 45), (400, y + 45))
+    pix = pymupdf.Pixmap(pymupdf.csRGB, (0, 0, 80, 30))
+    pix.clear_with(120)
+    seite.insert_image((400, 30, 480, 60), pixmap=pix)                     # "Logo"
+    seite.insert_link({"kind": pymupdf.LINK_URI, "from": pymupdf.Rect(72, 60, 200, 80),
+                       "uri": "mailto:j.petersen@nordlicht-sensorik.example"})
+    dok.set_metadata({"author": "Jonas Petersen", "title": "Lizenzvertrag Nordlicht Sensorik"})
+    dok.save(pfad)
+    dok.close()
+
+
+def _pdf_texte(pfad):
+    """Text mit drei unabhaengigen Leseprogrammen (so wie verschiedene KIs ein PDF lesen)."""
+    import pymupdf
+    import pypdf
+    texte = {"pymupdf": "\n".join(s.get_text() for s in pymupdf.open(pfad)),
+             "pypdf": "\n".join(s.extract_text() for s in pypdf.PdfReader(pfad).pages)}
+    if shutil.which("pdftotext"):
+        texte["pdftotext"] = subprocess.run(["pdftotext", pfad, "-"], capture_output=True,
+                                            text=True).stdout
+    return texte
+
+
+class PdfTests(unittest.TestCase):
+
+    def setUp(self):
+        self.ordner = tempfile.mkdtemp()
+        self.original = os.path.join(self.ordner, "vertrag.pdf")
+        baue_test_pdf(self.original)
+
+    def tearDown(self):
+        shutil.rmtree(self.ordner, ignore_errors=True)
+
+    def test_pdf_hin_und_zurueck(self):
+        import pymupdf
+        dok = oeffne_dokument(self.original)
+        self.assertIn("Prof. Dr. Maria Lindqvist und Herrn Dr. Jonas Petersen erforderlich", dok.text)
+        eintraege = baue_eintraege(dok.text)
+        anonym = os.path.join(self.ordner, "vertrag_anonym.pdf")
+        statistik = dok.schreibe(anonym, kern.baue_anonymisierer(eintraege))
+        self.assertEqual(statistik["bilder_entfernt"], 1)
+        self.assertEqual(statistik["zeichen_nicht_darstellbar"], 0)
+
+        for programm, text in _pdf_texte(anonym).items():
+            for wort in GEHEIM + ["qvist", "Lind-"]:
+                self.assertNotIn(wort, text, f"{wort!r} noch lesbar mit {programm}")
+            # Platzhalter stehen IM Satz, nicht am Seitenende angehaengt
+            flach = kern.normalisiere_leerraum(text)
+            self.assertRegex(flach, r"vertreten durch den Geschäftsführer \[PERSON_\d+\], eingetragen",
+                             f"Lesereihenfolge falsch mit {programm}")
+            self.assertRegex(flach, r"Rückfragen an \[EMAIL_1\] oder Tel\.: \[TELEFON_1\]")
+
+        with open(anonym, "rb") as f:
+            roh = f.read()
+        for wort in (b"Petersen", b"Nordlicht", b"mailto"):
+            self.assertNotIn(wort, roh)
+        neu = pymupdf.open(anonym)
+        self.assertFalse(any(neu.metadata.get(k) for k in ("author", "title")))
+        self.assertEqual(sum(len(s.get_image_info()) for s in neu), 0)
+        self.assertEqual(sum(len(s.get_links()) for s in neu), 0)
+        self.assertGreaterEqual(len(neu[0].get_drawings()), 1)          # Linie bleibt
+        self.assertEqual(len(neu), 1)
+        sicher, _ = kern.finde_reste(lies_text(anonym), eintraege)
+        self.assertEqual(sicher, [])
+
+        zurueck = os.path.join(self.ordner, "vertrag_zurueck.pdf")
+        r = kern.baue_rueckuebersetzer(eintraege)
+        oeffne_dokument(anonym).schreibe(zurueck, r, bereinigen=False)
+        self.assertEqual(r.unbekannt, {})
+        self.assertEqual(kern.normalisiere_leerraum(lies_text(zurueck)),
+                         kern.normalisiere_leerraum(dok.text))
+
+    def test_scan_wird_per_texterkennung_gelesen(self):
+        import pymupdf
+        import anonymisierer_pdf
+        if not anonymisierer_pdf.finde_tessdata():
+            self.skipTest("Tesseract nicht installiert")
+        quelle = pymupdf.open(self.original)
+        pix = quelle[0].get_pixmap(dpi=200)
+        scan = pymupdf.open()
+        seite = scan.new_page(width=quelle[0].rect.width, height=quelle[0].rect.height)
+        seite.insert_image(seite.rect, pixmap=pix)
+        scan_pfad = os.path.join(self.ordner, "scan.pdf")
+        scan.save(scan_pfad)
+
+        dok = oeffne_dokument(scan_pfad)
+        self.assertEqual(dok.ocr_seiten, 1)
+        self.assertTrue(dok.hinweise)
+        self.assertIn("Nordlicht Sensorik GmbH", dok.text)
+        eintraege = baue_eintraege(dok.text)
+        anonym = os.path.join(self.ordner, "scan_anonym.pdf")
+        # Bilder ausdruecklich NICHT abgewaehlt -- das Scan-Bild muss trotzdem weg
+        dok.schreibe(anonym, kern.baue_anonymisierer(eintraege), bilder_entfernen=False)
+        neu = pymupdf.open(anonym)
+        self.assertEqual(len(neu[0].get_image_info()), 0)
+        text = neu[0].get_text()
+        self.assertIn("[FIRMA_", text)
+        for wort in ("Petersen", "Nordlicht", "Lindqvist"):
+            self.assertNotIn(wort, text)
+
+    def test_fehlerhafte_textebene_eines_scans_wird_neu_erkannt(self):
+        """Issue #130: Der Scanner hat schon Text erkannt, aber ohne Deutsch.
+        Dann liest das Programm die Seite selbst neu (hier ohne Tesseract: die
+        Texterkennung wird durch eine Seite mit richtigem Text ersetzt)."""
+        import pymupdf
+        import anonymisierer_pdf
+        schlecht = ("Die Nordlicht Sensorik GmbH Gbernimmt regelmaBig die Kosten fur die "
+                    "Férderung beziiglich der Musterstrage 12 gemaB Anlage 2.")
+        gut = ("Die Nordlicht Sensorik GmbH übernimmt regelmäßig die Kosten für die "
+               "Förderung bezüglich der Musterstraße 12 gemäß Anlage 2.")
+
+        def seite_mit(text, bild):
+            dok = pymupdf.open()
+            seite = dok.new_page(width=595, height=842)
+            if bild:
+                pix = pymupdf.Pixmap(pymupdf.csRGB, pymupdf.IRect(0, 0, 60, 80), False)
+                pix.clear_with(230)
+                seite.insert_image(seite.rect, pixmap=pix)
+            seite.insert_textbox(pymupdf.Rect(50, 50, 545, 300), text, fontsize=11)
+            return dok
+
+        scan_pfad = os.path.join(self.ordner, "scan_mit_textebene.pdf")
+        seite_mit(schlecht, bild=True).save(scan_pfad)
+        richtige = seite_mit(gut, bild=False)
+        struktur = richtige[0].get_text("dict", flags=anonymisierer_pdf.LESE_FLAGS)
+
+        alt = anonymisierer_pdf.PdfDokument._lies_mit_ocr
+        try:
+            anonymisierer_pdf.PdfDokument._lies_mit_ocr = lambda self, seite, tessdata: struktur
+            dok = anonymisierer_pdf.PdfDokument(scan_pfad)
+            self.assertEqual(dok.neu_erkannt, [1])
+            self.assertIn("Musterstraße", dok.text)
+            self.assertTrue(any("neu erkannt" in h for h in dok.hinweise))
+
+            anonymisierer_pdf.PdfDokument._lies_mit_ocr = lambda self, seite, tessdata: None
+            dok = anonymisierer_pdf.PdfDokument(scan_pfad)
+            self.assertEqual(dok.neu_erkannt, [])
+            self.assertIn("Musterstrage", dok.text)
+            self.assertTrue(any("verstümmelt" in h for h in dok.hinweise))
+        finally:
+            anonymisierer_pdf.PdfDokument._lies_mit_ocr = alt
+
+        # Gute Textebene eines Scans bleibt, wie sie ist
+        gut_pfad = os.path.join(self.ordner, "scan_gut.pdf")
+        seite_mit(gut, bild=True).save(gut_pfad)
+        self.assertEqual(anonymisierer_pdf.PdfDokument(gut_pfad).neu_erkannt, [])
+
+    def test_textebene_fragwuerdig(self):
+        self.assertTrue(kern.textebene_fragwuerdig(
+            "Die Firma Gbernimmt regelmaBig die Kosten fur die Férderung beziiglich des Vertrags."))
+        self.assertFalse(kern.textebene_fragwuerdig(
+            "Die Firma übernimmt regelmäßig die Kosten für die Förderung bezüglich des Vertrags."))
+        self.assertFalse(kern.textebene_fragwuerdig("The Licensee shall pay the fees of GmbH partners. " * 30))
+        ohne_umlaute = "Der Vertrag wird mit der Firma und dem Institut geschlossen und gilt fort. " * 15
+        self.assertTrue(kern.textebene_fragwuerdig(ohne_umlaute))
+
+    def test_textdatei(self):
+        pfad = os.path.join(self.ordner, "v.txt")
+        with open(pfad, "w", encoding="utf-8") as f:
+            f.write(VERTRAG)
+        dok = oeffne_dokument(pfad)
+        eintraege = baue_eintraege(dok.text)
+        a, z = os.path.join(self.ordner, "a.txt"), os.path.join(self.ordner, "z.txt")
+        dok.schreibe(a, kern.baue_anonymisierer(eintraege))
+        oeffne_dokument(a).schreibe(z, kern.baue_rueckuebersetzer(eintraege), bereinigen=False)
+        self.assertNotIn("Petersen", lies_text(a))
+        self.assertEqual(lies_text(z), VERTRAG)
+        with self.assertRaises(ValueError):
+            oeffne_dokument(os.path.join(self.ordner, "alt.doc"))
+
+
+# ------------------------------------------------------------
+# LM Studio (Attrappe: kleiner lokaler Server, der wie LM Studio antwortet)
+# ------------------------------------------------------------
+
+class _LmStudioAttrappe(http.server.BaseHTTPRequestHandler):
+    anfragen = []
+    antworten = []
+
+    def log_message(self, *a):
+        pass
+
+    def _sende(self, code, daten):
+        roh = json.dumps(daten).encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(roh)))
+        self.end_headers()
+        self.wfile.write(roh)
+
+    def do_GET(self):
+        # Verhaelt sich wie LM Studio vor 0.4 (ohne native /api/v1-Schnittstelle)
+        if self.path.startswith("/api/"):
+            self._sende(404, {"error": "unbekannt"})
+        else:
+            self._sende(200, {"data": [{"id": "test-modell"}]})
+
+    def do_POST(self):
+        anfrage = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        type(self).anfragen.append(anfrage)
+        antwort = type(self).antworten.pop(0)
+        if antwort is None:
+            self._sende(500, {"error": "kaputt"})
+        else:
+            self._sende(200, {"choices": [{"message": {"content": antwort}}]})
+
+
+class LlmTests(unittest.TestCase):
+
+    @classmethod
+    def setUpClass(cls):
+        cls.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _LmStudioAttrappe)
+        threading.Thread(target=cls.server.serve_forever, daemon=True).start()
+        cls.url = f"http://127.0.0.1:{cls.server.server_port}/v1/chat/completions"
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.server.shutdown()
+
+    def test_verbindung(self):
+        ok, meldung = llm.pruefe_verbindung(self.url, "test-modell")
+        self.assertTrue(ok)
+        self.assertIn("test-modell", meldung)
+        # 127.0.0.2: nicht "dieser Rechner" im Sinne von lm_studio, es wird
+        # also nicht versucht, LM Studio zu starten -- und ohne Bestaetigung
+        # auch nichts dorthin geschickt (Issue #16).
+        ok, meldung = llm.pruefe_verbindung("http://127.0.0.2:9/v1/chat/completions")
+        self.assertFalse(ok)
+        self.assertIn("nicht auf diesem Rechner", meldung)
+
+    def test_erkennung_prueft_antwort_des_modells(self):
+        _LmStudioAttrappe.anfragen.clear()
+        _LmStudioAttrappe.antworten[:] = ["""Hier ist das Ergebnis:
+```json
+{"treffer": [
+  {"text": "Dr. Jonas Petersen", "typ": "PERSON"},
+  {"text": "Nordlicht  Sensorik GmbH", "typ": "FIRMA"},
+  {"text": "Erika Erfunden", "typ": "PERSON"},
+  {"text": "Lizenzgeber", "typ": "FIRMA"},
+  {"text": "25.000,00 EUR", "typ": "BETRAG"},
+  {"text": "AquaSense", "typ": "BEGRIFF"}
+]}
+```"""]
+        eintraege, fehler, n = llm.finde_namen_mit_llm(VERTRAG, self.url, "", list(kern.TYPEN))
+        self.assertEqual((n, fehler), (1, []))
+        self.assertEqual({(e.text, e.typ) for e in eintraege},
+                         {("Dr. Jonas Petersen", "PERSON"), ("Nordlicht Sensorik GmbH", "FIRMA"),
+                          ("AquaSense", "BEGRIFF")})   # erfunden / Rolle / falscher Typ verworfen
+        gesendet = _LmStudioAttrappe.anfragen[0]
+        self.assertEqual([m["role"] for m in gesendet["messages"]], ["user"])   # keine System-Rolle
+        self.assertIn("Hafenstraße", gesendet["messages"][0]["content"])
+
+    def test_fehlgeschlagene_abschnitte_werden_gemeldet(self):
+        langer_text = (VERTRAG + "\n") * 6            # -> mehrere Abschnitte
+        n_erwartet = len(llm.teile_in_abschnitte(langer_text))
+        self.assertGreater(n_erwartet, 1)
+        abgeschnitten = '{"treffer": [{"text": "Dr. Jonas Petersen", "typ": "PERSON"}, {"text": "Nordl'
+        _LmStudioAttrappe.antworten[:] = [None, abgeschnitten] + ["Keine Ahnung."] * (n_erwartet - 2)
+        fortschritt = []
+        eintraege, fehler, n = llm.finde_namen_mit_llm(
+            langer_text, self.url, "modell-x", ["PERSON"], melde=lambda a, b: fortschritt.append((a, b)))
+        self.assertEqual(n, n_erwartet)
+        self.assertEqual([e.text for e in eintraege], ["Dr. Jonas Petersen"])   # aus abgeschnittenem JSON gerettet
+        self.assertEqual([nr for nr, _ in fehler], [1] + list(range(3, n_erwartet + 1)))
+        self.assertEqual(fortschritt[-1], (n_erwartet, n_erwartet))
+
+    def test_lokale_adresse(self):
+        for url in ("http://localhost:1234/v1/chat/completions", "http://127.0.0.1:1234/v1",
+                    "http://192.168.1.20:1234/v1", "http://10.0.0.5:1234", "http://ki-server:1234/v1"):
+            self.assertTrue(llm.ist_lokale_adresse(url), url)
+        for url in ("https://api.openai.com/v1/chat/completions", "http://8.8.8.8:1234/v1",
+                    "https://lmstudio.example.com/v1"):
+            self.assertFalse(llm.ist_lokale_adresse(url), url)
+
+# ------------------------------------------------------------
+# Barrierearmut: Farbkontraste der Oberflaeche nachrechnen (WCAG 2.x)
+# ------------------------------------------------------------
+
+def _leuchtdichte(hex_farbe):
+    werte = [int(hex_farbe[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+    lin = [w / 12.92 if w <= 0.03928 else ((w + 0.055) / 1.055) ** 2.4 for w in werte]
+    return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2]
+
+
+def kontrast(a, b):
+    la, lb = sorted((_leuchtdichte(a), _leuchtdichte(b)), reverse=True)
+    return (la + 0.05) / (lb + 0.05)
+
+
+class KontrastTests(unittest.TestCase):
+
+    def test_alle_textfarben_erfuellen_wcag_aa(self):
+        try:
+            import anonymisierer_gui as g
+        except SystemExit:
+            self.skipTest("tkinter/customtkinter nicht installiert")
+        # Hintergruende, auf denen Text steht: (hell, dunkel)
+        flaechen = {"Fenster": ("#EBEBEB", "#242424"), "Kasten": ("#DBDBDB", "#2B2B2B"),
+                    "Liste": ("#FFFFFF", "#1F1F1F"), "Statuszeile": ("#E6E6E6", "#333333"),
+                    "Textfeld": ("#F9F9FA", "#1D1E1E")}
+        texte = {"Ueberschrift": g.FARBE_UEBERSCHRIFT, "Text": g.FARBE_TEXT, "Hinweis": g.FARBE_HINWEIS,
+                 "Gut": g.FARBE_GUT, "Warnung": g.FARBE_WARNUNG, "Fehler": g.FARBE_FEHLER}
+        for t_name, farbe in texte.items():
+            for f_name, flaeche in flaechen.items():
+                for modus in (0, 1):
+                    wert = kontrast(farbe[modus], flaeche[modus])
+                    self.assertGreaterEqual(wert, 4.5, f"{t_name} auf {f_name} ({'dunkel' if modus else 'hell'}): {wert:.2f}")
+        feste = [("#FFFFFF", g.CAU_MAGENTA), ("#FFFFFF", g.CAU_MAGENTA_HOVER), ("#FFFFFF", "#A3001E"),
+                 ("#FFFFFF", g.CAU_NEAR_BLACK), (g.SEITENLEISTE_HINWEIS, g.CAU_NEAR_BLACK),
+                 ("#FFFFFF", g.FARBE_AUS_FLAECHE[0]), ("#FFFFFF", "#5A5A5A"), ("#FFFFFF", "#4A4A4A")]
+        for vorn, hinten in feste:
+            self.assertGreaterEqual(kontrast(vorn, hinten), 4.5, f"{vorn} auf {hinten}")
+        # Bedienelemente/Fokusrahmen brauchen mind. 3:1 zur Umgebung
+        for modus in (0, 1):
+            for f_name, flaeche in flaechen.items():
+                self.assertGreaterEqual(kontrast(g.FARBE_FOKUS[modus], flaeche[modus]), 3.0)
+        # Zur Einordnung: genau das Problem, das hier vermieden wird
+        self.assertLess(kontrast(g.CAU_MAGENTA, g.CAU_NEAR_BLACK), 3.0)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

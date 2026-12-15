@@ -1,0 +1,148 @@
+# Dokument-Anonymisierer: Technik
+
+Eigenständiges Programm, herausgelöst aus Maggy (dort „Vertrags-Anonymisierer“,
+`AHansenCAU/maggy`, Stand 15.12.2026 inkl. Maggy-Issue #130). Gedacht auch
+für Kolleginnen ohne Maggy, z.B. im ZfE.
+
+## Was er tut
+Dokumente (PDF, Word) werden für eine externe KI vorbereitet: Namen, Firmen,
+Adressen, Kontaktdaten, Bank-/Registerdaten und Aktenzeichen werden durch
+Platzhalter ersetzt (`[PERSON_1]`, `[FIRMA_1]`). Die Antwort der KI wird
+lokal zurückübersetzt. Die Zuordnung („Schlüssel“) verlässt den Rechner nie.
+Streng genommen Pseudonymisierung.
+
+## Aufruf
+- `Anonymisierer.exe` (Fenster), `Anonymisierer.exe --selbsttest` (ohne
+  Oberfläche, schreibt `selbsttest_ergebnis.txt` neben die exe).
+- Entwicklung: `python anonymisierer_gui.py`.
+
+## LM Studio und Modell
+- `lm_studio.py` ist eine Kopie von Maggys `maggy/kern/llm.py`, gekürzt um
+  JSON-Schema und System-Rollen-Rückfall (der Anonymisierer schickt nur eine
+  Nutzernachricht). Adressprüfung und „kein Proxy“ sind unverändert.
+- **Modell beim Start laden:** Gleich nach dem Start ruft die Oberfläche im
+  Hintergrund `stelle_bereit()` auf: LM Studio starten (`lms server start`),
+  Modell laden (Standard `google/gemma-3n-e4b`, Kontext 8192). Der Stand
+  steht in der Seitenleiste; ein Fehler erscheint dort, nicht als Dialog
+  (wer nur zurückübersetzt, braucht keine KI). Nur für eine Adresse auf
+  diesem Rechner oder eine schon bestätigte.
+- **Fehlt das Modell**, fragt das Programm einmal, ob es heruntergeladen
+  werden soll (`POST /api/v1/models/download`, Stand über
+  `/api/v1/models/download/status/<job>`, ab LM Studio 0.4). Ohne Zustimmung
+  nur die bisherige Meldung. Hinaus geht nur der Modellname.
+- Start und „Dokument prüfen“ können gleichzeitig bereitstellen; eine Sperre
+  in `stelle_bereit()` verhindert doppeltes Laden.
+
+## Aufbau
+| Modul | Aufgabe |
+|---|---|
+| `anonymisierer_gui.py` | Oberfläche (drei Schritte) |
+| `lm_studio.py` | LM Studio starten, Modell herunterladen/laden, Adressprüfung, ohne Proxy |
+| `anonymisierer_kern.py` | Regel-Erkennung, Platzhaltervergabe, Schlüsseldatei, Ersetzen/Zurückübersetzen, Kontrollprüfung |
+| `anonymisierer_llm.py` | Namenserkennung über LM Studio |
+| `anonymisierer_docx.py` | Word, direkt auf dem XML im ZIP (nicht python-docx) |
+| `anonymisierer_pdf.py` | PDF mit PyMuPDF, Texterkennung für Scans |
+| `anonymisierer_dateien.py` | Auswahl nach Dateiart |
+| `anonymisierer_selbsttest.py` | Word, PDF und Scan einmal hin und zurück; läuft im Selbsttest der exe mit |
+| `tests/test_anonymisierer.py` | Tests (erfundene Vertragsdaten) |
+| `tests/test_lm_studio.py` | LM-Studio-Anbindung gegen eine Attrappe |
+
+## Speicherorte
+- Einstellungen: `anonymisierer_config.json` im Datenordner.
+- Datenordner: `%LOCALAPPDATA%\Anonymisierer` (exe) bzw. neben dem Programm
+  (Python-Fassung). Darin `schluessel\` und `anonymisierer_fehler.log`.
+  Bewusst nicht im Programmordner: Startet jemand das Programm von einem
+  Netzlaufwerk, lägen sonst die Schlüssel aller Kolleginnen in einem
+  gemeinsamen Ordner. Ein Update (neuer Programmordner) lässt sie unberührt.
+- Programm: `Einrichten.bat` kopiert den entpackten Ordner nach
+  `%LOCALAPPDATA%\Programs\Anonymisierer` und legt Verknüpfungen an
+  (Desktop, Startmenü). Desktop/Dokumente sind an der Uni oft umgeleitet.
+
+## Auslieferung
+- `.github/workflows/pruefen.yml`: bei jedem Push Tests (Linux) und
+  exe-Build mit Selbsttest (Windows). Keine exe als Artefakt (Speicher).
+- Release veröffentlichen → `release.yml` hängt `Anonymisierer-<VERSION>.zip`
+  an (Version aus `VERSION` in `anonymisierer_gui.py`).
+- Die zip enthält `Anonymisierer.exe`, `_internal\`, `tessdata\` (deu, eng),
+  `Einrichten.bat`, `ANLEITUNG.txt`. Tesseract selbst wird nicht gebraucht,
+  die Texterkennung steckt in PyMuPDF.
+- Paketversionen fest in `requirements-exe.txt`.
+- Lizenz AGPL-3.0, weil die exe PyMuPDF (AGPL) enthält. Die zip enthält
+  `LICENSE`. Weitergabe nur CAU-intern (Annas Entscheidung, 15.12.2026).
+
+## Entscheidungen
+- **Das Modell findet nur, der Code ersetzt.** LM Studio liefert eine Liste
+  von Namen; übernommen wird nur, was zeichengenau im Dokument steht.
+  Ersetzen und Zurückübersetzen sind deterministisch.
+- **Jede Schreibweise bekommt einen eigenen Platzhalter** (`[PERSON_1]`,
+  `[PERSON_1B]` für „Mustermann“ allein). Dadurch ist der Rückweg eindeutig.
+- **PDF: Text wird komplett entfernt und neu geschrieben**, nicht geschwärzt
+  und überdeckt (beim Schwärzen landet der Ersatztext technisch am
+  Seitenende). Preis: Standardschriften statt Originalschrift.
+- **Scan-Bilder werden immer entfernt**, auch wenn „Bilder entfernen“
+  abgewählt ist.
+- **Schlüssel wird vor der anonymisierten Datei gespeichert.**
+- **Warnung vor nicht-lokaler LM-Studio-Adresse**, bevor Dokumenttext
+  gesendet wird.
+- **Magenta nicht als Schrift auf Schwarz** (Kontrast 2,3:1); im dunklen
+  Modus aufgehelltes Magenta (Kontrasttests in `tests/test_anonymisierer.py`).
+- **Tesseract-Programm wird nicht gebraucht:** Die Texterkennung steckt in
+  PyMuPDF/MuPDF, nötig sind nur die Sprachdateien. Gefunden werden sie u.a.
+  in `tessdata` neben der exe.
+
+- **Fehlerhafte Textebene eines Scans wird neu erkannt** (Maggy-Issue #130):
+  Viele Scanner legen eine eigene Textebene an, oft ohne Deutsch erkannt
+  („fur“, „regelmaBig“, „Férderung“). Namen stehen dann nur verstümmelt im
+  Text. `textebene_fragwuerdig` (Kern) erkennt das an typischen Fehlern oder
+  an einem längeren deutschen Text ganz ohne Umlaute; dann liest
+  `PdfDokument` die Seite selbst mit `deu+eng` und nimmt das Ergebnis, wenn
+  es weniger Fehlerspuren hat. Automatisch statt Rückfrage: ein Fehlalarm
+  kostet nur Zeit. Die alte Ebene verschwindet beim Schreiben ohnehin.
+- **Unsichere Regeln nur als Vorschlag** (`REGELN_VORSCHLAG`, Maggy-Issue #130):
+  Vertragsnummern, interne Kennungen mit Bindestrich und Dateinamen
+  erscheinen in der Liste, sind aber nicht angekreuzt. Sie kommen erst nach
+  den sicheren Regeln dran und nur, wo diese nichts gefunden haben; ein
+  gleichlautender KI-Treffer ersetzt den Vorschlag (`fuehre_zusammen`).
+- **Deutsche Aktenzeichen ohne „DE“** nur mit Prüfziffer
+  (`10 2099 123 456.7`), sonst wären beliebige lange Zahlen betroffen.
+- **Ähnliche Schreibweisen nur melden, nicht ersetzen** (`finde_aehnliche`,
+  Maggy-Issue #130): Nach dem Erstellen sucht die Kontrolle im fertigen Text
+  Wörter, die einem ersetzten Begriff ähneln (Umlaute/ß/Akzente
+  vereinheitlicht, dazu 1 Abweichung bis 8 Buchstaben, sonst 2), z.B.
+  „Munchen“ zu „München“. Das Ergebnis nennt sie als Hinweis. Ableitungen
+  („Kieler“) zählen nicht. Automatisch ersetzt wird nichts: Jede Variante
+  braucht für den Rückweg einen eigenen Platzhalter.
+- **Hausnummer hinter einer ersetzten Adresse** (`[ADRESSE_1] 40`) meldet
+  die Kontrollprüfung als „möglich“: Die Straße wurde dann ohne Nummer
+  erkannt, oft weil die Texterkennung den Namen verstümmelt hat.
+
+## Stolperfallen
+- **`except`/`lambda`-Falle** (behoben beim Import, Dezember 2026): Fehler der
+  Hintergrundarbeit wurden nie angezeigt, weil `fehler` beim späteren
+  Lambda-Aufruf schon gelöscht war. Gefunden von pyflakes.
+- Ein `<Configure>`-Handler, der `wraplength` am Label selbst misst, erzeugt
+  eine Endlosschleife (Breite hängt vom Umbruch ab). Gemessen wird der
+  umgebende Rahmen.
+- CTk-Schaltflächen sind von Haus aus nicht per Tabulator erreichbar;
+  nachgerüstet über das interne `_canvas` (abgesichert mit try/except).
+- Word: Vorschaubild `docProps/thumbnail`, Autorennamen an Kommentaren und
+  nachverfolgten Änderungen sowie gelöschter Text (`w:delText`) stehen nicht
+  im sichtbaren Text und müssen eigens behandelt werden.
+- Eine Fenster-exe hat kein `stdout`/`stderr`: Fehlerdetails gehen ins
+  Fehlerprotokoll.
+- Erster eigenständiger Bauversuch (vor Maggy) hing, weil auf dem
+  Netzlaufwerk gebaut wurde (venv mit Tausenden Dateien, jede vom
+  Virenscanner geprüft) und `pip` still bei Proxy-Problemen wartete. Deshalb
+  wird die exe nur auf GitHub gebaut.
+
+## Offene Punkte
+- Echtes LM-Studio-Modell unter Windows noch nicht durchgetestet.
+- Bildschirmleseprogramme erkennen CustomTkinter-Elemente kaum.
+- Dauerhafte Liste „immer ersetzen“ (z.B. CAU, eigener Name) fehlt.
+- Gezeichnete Unterschriften (Vektorpfade) in PDFs bleiben stehen.
+- Schlüsseldateien sind unverschlüsselt.
+- `Einrichten.bat` und das automatische Laden/Herunterladen des Modells
+  sind nur unter Linux gegen eine Attrappe getestet, nicht mit echtem
+  LM Studio unter Windows.
+- Maggy enthält weiterhin eine eigene Fassung. Verbesserungen bei Bedarf in
+  beide Repositories übernehmen.

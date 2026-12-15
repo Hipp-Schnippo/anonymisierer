@@ -1,0 +1,94 @@
+# Baut Anonymisierer.exe unter Windows und prüft die fertige exe mit dem
+# eingebauten Selbsttest (Word, PDF, Scan-Texterkennung, Oberflächen-Paket).
+# Wird von pruefen.yml und release.yml aufgerufen; beim Release hängt er
+# die zip direkt an das Release.
+name: exe bauen
+
+on:
+  workflow_call:
+    inputs:
+      release_tag:
+        description: "Nur von release.yml: Tag, an dessen Release die zip gehängt wird"
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  exe:
+    runs-on: windows-latest
+    # write nur für „Zip an das Release hängen“
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+
+      - name: Pakete und PyInstaller installieren
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt pyinstaller -c requirements-exe.txt
+
+      # Die Texterkennung steckt in PyMuPDF; gebraucht werden nur die
+      # Sprachdateien, kein Tesseract-Programm.
+      - name: Tesseract-Sprachdaten holen
+        run: |
+          New-Item -ItemType Directory -Force tessdata | Out-Null
+          foreach ($sprache in "deu", "eng") {
+            Invoke-WebRequest "https://github.com/tesseract-ocr/tessdata_fast/raw/main/$sprache.traineddata" -OutFile "tessdata\$sprache.traineddata"
+          }
+
+      - name: exe bauen
+        run: |
+          python -m PyInstaller --clean --noconfirm anonymisierer.spec *>&1 | Tee-Object -FilePath build.log | Select-Object -Last 40
+          if ($LASTEXITCODE -ne 0) { throw "PyInstaller ist fehlgeschlagen" }
+          Copy-Item tessdata dist\Anonymisierer\tessdata -Recurse -Force
+          Copy-Item Einrichten.bat dist\Anonymisierer\
+          Copy-Item ANLEITUNG.txt dist\Anonymisierer\
+          Copy-Item LICENSE dist\Anonymisierer\LICENSE.txt
+
+      - name: Selbsttest der fertigen exe
+        run: |
+          $p = Start-Process -FilePath "dist\Anonymisierer\Anonymisierer.exe" -ArgumentList "--selbsttest" -Wait -PassThru
+          $bericht = "dist\Anonymisierer\selbsttest_ergebnis.txt"
+          if (Test-Path $bericht) { Get-Content $bericht -Encoding utf8 | Tee-Object -FilePath selbsttest.log; Remove-Item $bericht }
+          else { "Kein Bericht geschrieben (exe startet nicht?)" | Tee-Object -FilePath selbsttest.log }
+          if ($p.ExitCode -ne 0) { throw "Selbsttest fehlgeschlagen (Rueckgabewert $($p.ExitCode))" }
+          # Die Sprachdaten liegen bei; Scans muessen also in der exe lesbar sein.
+          if (-not (Select-String -Path selbsttest.log -Pattern "OK   Texterkennung" -Quiet)) { throw "Texterkennung in der exe funktioniert nicht" }
+
+      - name: Ordner zippen
+        run: |
+          $version = (Select-String -Path anonymisierer_gui.py -Pattern '^VERSION = "(.+)"').Matches[0].Groups[1].Value
+          Compress-Archive -Path dist\Anonymisierer -DestinationPath "Anonymisierer-$version.zip"
+
+      # Kein Artefakt für die exe: Die zip pro Lauf füllt sonst den
+      # Actions-Speicher des Kontos (bei Maggy im Dezember 2026 passiert).
+      - name: Zip an das Release hängen
+        if: inputs.release_tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.release_tag }}
+        run: |
+          $zip = (Get-ChildItem Anonymisierer-*.zip).FullName
+          gh release upload "$env:TAG" "$zip" --repo "$env:GITHUB_REPOSITORY" --clobber
+          if ($LASTEXITCODE -ne 0) { throw "Hochladen ans Release fehlgeschlagen" }
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        continue-on-error: true
+        with:
+          name: protokoll-windows
+          path: |
+            build.log
+            selbsttest.log
+          if-no-files-found: ignore
+          retention-days: 3

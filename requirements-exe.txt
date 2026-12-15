@@ -1,0 +1,25 @@
+# Feste Paketversionen fuer den exe-Build (wie bei Maggy, Issue #39 dort).
+#
+# requirements.txt nennt nur Untergrenzen. Ohne diese Datei zieht jeder
+# Build die jeweils neuesten Versionen; zwei Builds ohne Codeaenderung
+# koennten sich also anders verhalten. Genutzt als Constraints-Datei
+# (pip install -r requirements.txt -c ...), installiert selbst nichts.
+# Bewusst aktualisieren: Versionen aus "Successfully installed" eines
+# gruenen exe-Laufs uebernehmen.
+# Stand: Versionen aus Maggys gruenem Build vom 04.12.2026.
+altgraph==0.17.5
+certifi==2026.11.20
+charset_normalizer==3.5.3
+customtkinter==6.0.0
+darkdetect==0.8.0
+idna==3.21
+lxml==6.2.1
+packaging==26.4
+pefile==2024.8.26
+pyinstaller==6.22.3
+pyinstaller-hooks-contrib==2026.10
+pymupdf==2.2
+pywin32-ctypes==0.2.3
+requests==2.34.2
+typing_extensions==4.16.0
+urllib3==2.8.0

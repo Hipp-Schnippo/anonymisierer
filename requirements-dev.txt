@@ -1,0 +1,7 @@
+# Nur für Entwicklung und automatische Prüfung, nicht für den Betrieb.
+-r requirements.txt
+pytest>=8.0
+pyflakes>=3.2
+python-docx>=1.1.0   # nur Tests: baut Beispiel-Word-Dateien
+pypdf>=4.0.0         # nur Tests: liest Beispiel-PDFs gegen
+Pillow>=10.0.0       # nur Tests: Bild in der Beispiel-Word-Datei

@@ -1,0 +1,18 @@
+# Release für die Kolleginnen: auf GitHub ein Release veröffentlichen
+# (Releases -> Draft a new release -> Tag z.B. v1.0 -> Publish). Dieser
+# Ablauf baut dann die exe, prüft sie mit dem Selbsttest und hängt
+# Anonymisierer-<Version>.zip an das Release an.
+name: Release
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  exe:
+    uses: ./.github/workflows/exe-bauen.yml
+    with:
+      release_tag: ${{ github.event.release.tag_name }}

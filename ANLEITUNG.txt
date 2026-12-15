@@ -1,0 +1,28 @@
+DOKUMENT-ANONYMISIERER - KURZANLEITUNG
+======================================
+
+Wozu?
+  Dokumente (PDF, Word) so vorbereiten, dass sie in eine KI im Internet
+  gegeben werden können: Namen, Firmen, Adressen, Kontaktdaten usw. werden
+  durch Platzhalter wie [PERSON_1] ersetzt. Die Antwort der KI wird danach
+  auf diesem Rechner zurückübersetzt. Alles läuft lokal.
+
+Einmalig einrichten
+  1. LM Studio installieren (kostenlos): https://lmstudio.ai
+     und einmal starten. Mehr ist dort nicht zu tun.
+  2. Diese zip-Datei entpacken (Rechtsklick - "Alle extrahieren").
+  3. Im entpackten Ordner "Einrichten.bat" doppelklicken.
+     Danach gibt es auf dem Desktop die Verknüpfung
+     "Dokument-Anonymisierer". Python wird nicht gebraucht.
+
+Beim ersten Start
+  Der Anonymisierer startet LM Studio und lädt das KI-Modell
+  google/gemma-3n-e4b selbst. Ist es noch nicht vorhanden, fragt er einmal,
+  ob es heruntergeladen werden soll (einige Gigabyte, nur einmal nötig).
+  Dabei werden keine Dokumente übertragen.
+
+Hilfe
+  Im Programm gibt es den Reiter "Hilfe". Die Schlüssel (Zuordnung
+  Platzhalter - Original) liegen nur auf diesem Rechner in
+  %LOCALAPPDATA%\Anonymisierer\schluessel und dürfen nie hochgeladen
+  werden.

@@ -1,0 +1,7 @@
+# Dokument-Anonymisierer - benoetigte Python-Pakete (nur fuer Entwicklung
+# und Build; die Kolleginnen bekommen die fertige exe ohne Python).
+# Installation:  pip install -r requirements.txt
+customtkinter>=5.2.0      # Oberflaeche
+requests>=2.31.0          # Verbindung zu LM Studio (nur lokal)
+lxml>=5.0                 # Word direkt auf XML-Ebene
+pymupdf>=1.24.0           # PDF lesen/schreiben, Texterkennung fuer Scans
