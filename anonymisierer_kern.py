@@ -45,6 +45,7 @@ TYPEN = {
     "REGISTER": "Register- / Steuernummer",
     "AKTENZEICHEN": "Aktenzeichen / Schutzrecht",
     "BEGRIFF": "Projekt- / Produktname",
+    "IDEE": "Gesch\u00e4ftsidee (Kern)",
     "BETRAG": "Geldbetrag",
     "DATUM": "Datum",
 }
@@ -61,31 +62,49 @@ KATEGORIEN = [
     ("Bank- und Registerdaten", ("BANK", "REGISTER"), True),
     ("Aktenzeichen und Schutzrechtsnummern", ("AKTENZEICHEN",), True),
     ("Projekt- und Produktnamen", ("BEGRIFF",), True),
+    # Fuer Antraege (EXIST, Gruendungsstipendium): der Kern der Idee wird
+    # durch eine allgemeine Umschreibung ersetzt, Markt und Geschaeftsmodell
+    # bleiben lesbar. Siehe docs/technik.md, "Geschaeftsidee".
+    ("Gesch\u00e4ftsidee (Kern sch\u00fctzen, Kontext behalten)", ("IDEE",), True),
     ("Geldbetr\u00e4ge", ("BETRAG",), False),
     ("Datumsangaben", ("DATUM",), False),
 ]
 
 # Diese Typen findet nur das Sprachmodell (bzw. die Nutzerin von Hand) --
 # fuer Namen gibt es keine verlaessliche Regel.
-LLM_TYPEN = ("PERSON", "FIRMA", "ORT", "ADRESSE", "BEGRIFF")
+LLM_TYPEN = ("PERSON", "FIRMA", "ORT", "ADRESSE", "BEGRIFF", "IDEE")
+# Davon sucht die Namenssuche diese; IDEE hat einen eigenen Durchgang.
+NAMEN_TYPEN = ("PERSON", "FIRMA", "ORT", "ADRESSE", "BEGRIFF")
 
-QUELLE_ANZEIGE = {"regel": "Regel", "ki": "KI", "abgeleitet": "abgeleitet", "manuell": "eigene"}
+QUELLE_ANZEIGE = {"regel": "Regel", "ki": "KI", "abgeleitet": "abgeleitet", "manuell": "eigene",
+                  "wettbewerber": "Wettbewerber, bleibt"}
+
+# Laengste erlaubte Umschreibung einer Geschaeftsidee (Zeichen).
+UMSCHREIBUNG_MAX = 160
 
 
 class Eintrag:
     """Ein zu ersetzender Begriff. Bewusst eine schlichte Klasse (kein
     dataclass-Zauber), damit sie in jeder Python-3-Version gleich funktioniert."""
 
-    def __init__(self, text, typ, quelle="manuell", aktiv=True, platzhalter="", anzahl=0):
+    def __init__(self, text, typ, quelle="manuell", aktiv=True, platzhalter="", anzahl=0,
+                 umschreibung=""):
         self.text = normalisiere_leerraum(text)
         self.typ = typ if typ in TYPEN else "BEGRIFF"
         self.quelle = quelle
         self.aktiv = aktiv
         self.platzhalter = platzhalter
         self.anzahl = anzahl
+        # Nur Typ IDEE: allgemeine Beschreibung, die im Platzhalter mitlaeuft
+        # ("[IDEE_1: tragbares Messgeraet fuer Sportler]"), damit die externe
+        # KI weiss, worum es ungefaehr geht.
+        self.umschreibung = bereinige_umschreibung(umschreibung)
 
     def als_dict(self):
-        return {"platzhalter": self.platzhalter, "original": self.text, "typ": self.typ}
+        d = {"platzhalter": self.platzhalter, "original": self.text, "typ": self.typ}
+        if self.umschreibung:
+            d["umschreibung"] = self.umschreibung
+        return d
 
     def __repr__(self):
         return f"Eintrag({self.text!r}, {self.typ}, {self.platzhalter or '-'})"
@@ -93,6 +112,16 @@ class Eintrag:
 
 def normalisiere_leerraum(text):
     return re.sub(r"\s+", " ", text or "").strip()
+
+
+def bereinige_umschreibung(text):
+    """Eckige Klammern und Doppelpunkte wuerden den Platzhalter fuer den
+    Rueckweg unkenntlich machen; Zeilenumbrueche ebenso."""
+    text = normalisiere_leerraum(re.sub(r"[\[\]{}]", " ", str(text or "")))
+    text = text.strip(" .,;:\"'\u201e\u201c")
+    if len(text) > UMSCHREIBUNG_MAX:
+        text = text[:UMSCHREIBUNG_MAX].rsplit(" ", 1)[0] + " \u2026"
+    return text
 
 
 def schluessel_fuer(text):
@@ -303,7 +332,7 @@ def leite_schreibweisen_ab(eintraege, text):
     vorhanden = {schluessel_fuer(e.text) for e in eintraege}
     neu = []
 
-    def pruefe(kandidat, typ, basis):
+    def pruefe(kandidat, typ, basis, vorlage=None):
         kandidat = normalisiere_leerraum(kandidat).strip(",;: ")
         k = schluessel_fuer(kandidat)
         if len(kandidat) < 3 or k in vorhanden or k == schluessel_fuer(basis):
@@ -312,7 +341,11 @@ def leite_schreibweisen_ab(eintraege, text):
         # zaehlen: der Nachname "Lang" soll nicht das Wort "lang" treffen.
         if _zaehle(text, kandidat, False) > _zaehle(text, basis):
             vorhanden.add(k)
-            neu.append(Eintrag(kandidat, typ, quelle="abgeleitet"))
+            if vorlage is not None and vorlage.quelle == "wettbewerber":
+                # Kurzform eines Wettbewerbers bleibt wie dieser stehen
+                neu.append(Eintrag(kandidat, typ, quelle="wettbewerber", aktiv=vorlage.aktiv))
+            else:
+                neu.append(Eintrag(kandidat, typ, quelle="abgeleitet"))
 
     for e in eintraege:
         if e.typ == "PERSON":
@@ -324,7 +357,7 @@ def leite_schreibweisen_ab(eintraege, text):
         elif e.typ == "FIRMA":
             ohne_form = _RECHTSFORM.sub("", e.text)
             if ohne_form != e.text:
-                pruefe(ohne_form, "FIRMA", e.text)
+                pruefe(ohne_form, "FIRMA", e.text, e)
     return eintraege + neu
 
 
@@ -483,24 +516,54 @@ class Ersetzer:
         return self.muster.sub(self.ersatz, text or "")
 
 
-def baue_anonymisierer(eintraege):
+def _eintrag_zum_treffer(nach_text, gefunden):
+    """(eintrag, anhang) zu einem Treffer; anhang ist das Genitiv-s."""
+    k = schluessel_fuer(gefunden)
+    e = nach_text.get(k)
+    if e is None and k.endswith("s"):       # Genitiv: Platzhalter + "s"
+        e = nach_text.get(k[:-1])
+        if e is not None:
+            return e, gefunden[-1]
+    return e, ""
+
+
+def ersatztexte(eintraege):
+    """Was im anonymisierten Dokument an Stelle jedes aktiven Eintrags steht:
+    der Platzhalter, bei einer Geschaeftsidee mit Umschreibung
+    "[IDEE_1: Umschreibung]". Steht in der Umschreibung selbst etwas, das
+    ersetzt wird (ein Name, ein Teil der Idee), kommt dort der blosse
+    Platzhalter hin -- sonst schmuggelte die Umschreibung es wieder hinein."""
     aktive = [e for e in eintraege if e.aktiv and e.platzhalter]
     nach_text = {schluessel_fuer(e.text): e for e in aktive}
     muster = _muster_fuer_begriffe([(e.text, e.typ) for e in aktive],
                                    genitiv_typen=("PERSON", "ORT", "FIRMA"))
 
+    def innen(m):
+        e, anhang = _eintrag_zum_treffer(nach_text, m.group(0))
+        return (e.platzhalter + anhang) if e else m.group(0)
+
+    ergebnis = {}
+    for e in aktive:
+        u = bereinige_umschreibung(e.umschreibung) if e.typ == "IDEE" else ""
+        u = muster.sub(innen, u) if u else ""
+        ergebnis[e.platzhalter] = f"{e.platzhalter[:-1]}: {u}]" if u else e.platzhalter
+    return ergebnis
+
+
+def baue_anonymisierer(eintraege):
+    aktive = [e for e in eintraege if e.aktiv and e.platzhalter]
+    nach_text = {schluessel_fuer(e.text): e for e in aktive}
+    muster = _muster_fuer_begriffe([(e.text, e.typ) for e in aktive],
+                                   genitiv_typen=("PERSON", "ORT", "FIRMA"))
+    ersatz = ersatztexte(aktive)
+
     def ersatz_fn(treffer, ersetzer):
         gefunden = treffer.group(0)
-        k = schluessel_fuer(gefunden)
-        anhang = ""
-        e = nach_text.get(k)
-        if e is None and k.endswith("s"):       # Genitiv: Platzhalter + "s"
-            e = nach_text.get(k[:-1])
-            anhang = gefunden[-1]
+        e, anhang = _eintrag_zum_treffer(nach_text, gefunden)
         if e is None:
             return gefunden
         ersetzer.zaehler[e.platzhalter] = ersetzer.zaehler.get(e.platzhalter, 0) + 1
-        return e.platzhalter + anhang
+        return ersatz.get(e.platzhalter, e.platzhalter) + anhang
 
     return Ersetzer(muster, ersatz_fn)
 
@@ -509,10 +572,13 @@ def baue_anonymisierer(eintraege):
 # zurueck -- typische Abweichungen werden toleriert:
 #   \[PERSON\_1\]   (Markdown-Maskierung)      [Person 1]  (Leerzeichen, Kleinschreibung)
 #   PERSON_1        (Klammern weggelassen)     [ PERSON_1 ]
+# Dazu die Geschaeftsidee mit Umschreibung: "[IDEE_1: tragbares Messgeraet]",
+# darin hoechstens eine Ebene weiterer Platzhalter ("... von [PERSON_1]").
 _TYP_ALT = "|".join(sorted(TYPEN, key=len, reverse=True))
 PLATZHALTER_MUSTER = re.compile(
     r"(?<![A-Za-z0-9_])(?:"
-    r"\\?\[\s*(?P<t1>" + _TYP_ALT + r")(?:\\?_|\s)\s*(?P<n1>\d{1,4})\s?(?P<b1>[A-Za-z]?)\s*\\?\]"
+    r"\\?\[\s*(?P<t1>" + _TYP_ALT + r")(?:\\?_|\s)\s*(?P<n1>\d{1,4})\s?(?P<b1>[A-Za-z]?)"
+    r"(?:\s*:(?:[^\[\]\n]|\\?\[[^\[\]\n]*\\?\])*)?\s*\\?\]"
     r"|(?P<t2>" + _TYP_ALT + r")\\?_(?P<n2>\d{1,4})(?P<b2>[A-Z]?)(?![A-Za-z0-9_])"
     r")", re.I)
 
@@ -593,7 +659,25 @@ def ersetze_in_segmenten(segmente, trenner, ersetzer, weich=None, ersatz_ans_end
             danach = neue[s1][o1 + 1:]
             klebt_vorn = bool(davor) and not davor[-1].isspace()
             klebt_hinten = bool(danach) and not danach[0].isspace()
-            if ersatz_ans_ende and not (klebt_vorn and not klebt_hinten):
+            if ersatz_ans_ende and " " in ersatz.strip():
+                # PDF, Ersatz aus mehreren Woertern (Umschreibung einer
+                # Geschaeftsidee, Rueckweg zu einem ganzen Satz): auf die
+                # Zeilen verteilen, ueber die der Treffer lief. In EINER
+                # Zeile liefe er sonst ueber den Seitenrand hinaus.
+                anteile = [0] * (s1 - s0 + 1)
+                for s, _ in belegte:
+                    anteile[s - s0] += 1
+                stuecke = _verteile(ersatz, anteile, klebt_vorn, klebt_hinten)
+                for k, stueck in enumerate(stuecke[:-1]):
+                    t = trenner[s0 + k]
+                    if stueck and not (t and t.isspace()):
+                        stueck += " "     # Zeilen/Stuecke stossen ohne Leerraum aneinander
+                    stuecke[k] = stueck
+                neue[s0] = davor + stuecke[0]
+                for k in range(1, len(stuecke) - 1):
+                    neue[s0 + k] = stuecke[k]
+                neue[s1] = stuecke[-1] + danach
+            elif ersatz_ans_ende and not (klebt_vorn and not klebt_hinten):
                 # PDF: laeuft ein Name ueber einen Zeilenumbruch, kommt der
                 # Platzhalter dorthin, wo ein Zeichen direkt an ihm haengt --
                 # "[TELEFON_1], siehe" statt "[TELEFON_1] , siehe". Haengt nur
@@ -606,6 +690,36 @@ def ersetze_in_segmenten(segmente, trenner, ersetzer, weich=None, ersatz_ans_end
                 neue[s0] = neue[s0][:o0] + ersatz
             verschluckt.update(range(s0, s1))
     return neue, verschluckt
+
+
+def _verteile(text, anteile, erstes_noetig=False, letztes_noetig=False):
+    """Teilt text an Leerzeichen in len(anteile) Stuecke, ungefaehr im
+    Verhaeltnis der anteile. Woerter bleiben ganz. erstes_/letztes_noetig:
+    das erste bzw. letzte Stueck darf nicht leer sein (dort haengt ein
+    Zeichen wie "(" oder "," direkt an)."""
+    woerter = text.split(" ")
+    n = len(anteile)
+    summe = sum(anteile) or 1
+    grenzen, lauf = [], 0
+    for a in anteile:
+        lauf += a
+        grenzen.append(lauf * len(text) / summe)
+    stuecke = [[] for _ in anteile]
+    pos, k = 0, 0
+    for w in woerter:
+        while k < n - 1 and pos + len(w) / 2 > grenzen[k]:
+            k += 1
+        stuecke[k].append(w)
+        pos += len(w) + 1
+    if letztes_noetig and not stuecke[-1]:
+        quelle = next((i for i in range(n - 2, -1, -1) if len(stuecke[i]) > (1 if i == 0 and erstes_noetig else 0)), None)
+        if quelle is not None:
+            stuecke[-1].append(stuecke[quelle].pop())
+    if erstes_noetig and not stuecke[0]:
+        quelle = next((i for i in range(1, n) if len(stuecke[i]) > (1 if i == n - 1 and letztes_noetig else 0)), None)
+        if quelle is not None:
+            stuecke[0].append(stuecke[quelle].pop(0))
+    return [" ".join(st) for st in stuecke]
 
 
 # ============================================================
@@ -755,7 +869,10 @@ def finde_aehnliche(text, eintraege, max_fundstellen=30):
     vertauscht, dazu 1 Abweichung (bis 8 Buchstaben) bzw. 2 (laenger)."""
     vorlagen = {}   # Wort aus einem Begriff -> Begriff
     for e in eintraege:
-        if not (e.aktiv and e.platzhalter):
+        # Textstellen einer Geschaeftsidee bestehen aus gewoehnlichen
+        # Woertern; aehnliche Woerter im Rest des Textes sind dort kein
+        # Lesefehler, sondern normale Sprache.
+        if not (e.aktiv and e.platzhalter) or e.typ == "IDEE":
             continue
         for w in re.findall(r"[^\W\d_]+", e.text):
             if len(w) >= AEHNLICH_MINDESTLAENGE:
@@ -837,7 +954,7 @@ def lade_schluessel(pfad):
         if not isinstance(r, dict) or not r.get("platzhalter") or r.get("original") is None:
             continue
         e = Eintrag(r["original"], r.get("typ", "BEGRIFF"), quelle="schluessel",
-                    platzhalter=r["platzhalter"])
+                    platzhalter=r["platzhalter"], umschreibung=r.get("umschreibung", ""))
         e.text = r["original"]   # Original zeichengenau, ohne Leerraum-Normalisierung
         eintraege.append(e)
     info = {"erstellt": daten.get("erstellt", ""), "quelle": daten.get("quelle", "")}
@@ -896,3 +1013,21 @@ KI_HINWEIS = (
     "(z. B. [PERSON_1] und [PERSON_1B]) bezeichnen dieselbe Person oder Firma in anderer "
     "Schreibweise."
 )
+
+# Zusatz, wenn Teile einer Geschaeftsidee ersetzt wurden (Antraege).
+KI_HINWEIS_IDEE = (
+    " Der Kern der Gesch\u00e4ftsidee wurde zum Schutz der Idee bewusst verallgemeinert: "
+    "Stellen wie [IDEE_1: tragbares Messger\u00e4t f\u00fcr Sportler] enthalten nur eine "
+    "allgemeine Beschreibung statt der genauen L\u00f6sung. Bitte bewerte Markt, Wettbewerb "
+    "und Gesch\u00e4ftsmodell auf dieser Grundlage, rate nicht, was genau dahinter steckt, und "
+    "nenne die Stelle in deiner Antwort mit ihrem Platzhalter (z. B. [IDEE_1]). Wo f\u00fcr "
+    "eine Bewertung die genaue L\u00f6sung fehlt, sag das ausdr\u00fccklich."
+)
+
+
+def ki_hinweis(eintraege=None):
+    """Hinweistext fuer die externe KI; mit Zusatz, wenn eine Geschaeftsidee
+    ersetzt wurde."""
+    if any(e.typ == "IDEE" and e.aktiv and e.platzhalter for e in (eintraege or [])):
+        return KI_HINWEIS + KI_HINWEIS_IDEE
+    return KI_HINWEIS

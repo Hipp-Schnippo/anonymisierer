@@ -7,7 +7,8 @@ für Kolleginnen ohne Maggy, z.B. im ZfE.
 ## Was er tut
 Dokumente (PDF, Word) werden für eine externe KI vorbereitet: Namen, Firmen,
 Adressen, Kontaktdaten, Bank-/Registerdaten und Aktenzeichen werden durch
-Platzhalter ersetzt (`[PERSON_1]`, `[FIRMA_1]`). Die Antwort der KI wird
+Platzhalter ersetzt (`[PERSON_1]`, `[FIRMA_1]`). Bei Anträgen zusätzlich der
+Kern der Geschäftsidee durch eine allgemeine Umschreibung (`[IDEE_1: …]`). Die Antwort der KI wird
 lokal zurückübersetzt. Die Zuordnung („Schlüssel“) verlässt den Rechner nie.
 Streng genommen Pseudonymisierung.
 
@@ -39,7 +40,7 @@ Streng genommen Pseudonymisierung.
 | `anonymisierer_gui.py` | Oberfläche (drei Schritte) |
 | `lm_studio.py` | LM Studio starten, Modell herunterladen/laden, Adressprüfung, ohne Proxy |
 | `anonymisierer_kern.py` | Regel-Erkennung, Platzhaltervergabe, Schlüsseldatei, Ersetzen/Zurückübersetzen, Kontrollprüfung |
-| `anonymisierer_llm.py` | Namenserkennung über LM Studio |
+| `anonymisierer_llm.py` | Namenserkennung und Geschäftsidee über LM Studio |
 | `anonymisierer_docx.py` | Word, direkt auf dem XML im ZIP (nicht python-docx) |
 | `anonymisierer_pdf.py` | PDF mit PyMuPDF, Texterkennung für Scans |
 | `anonymisierer_dateien.py` | Auswahl nach Dateiart |
@@ -112,6 +113,37 @@ Streng genommen Pseudonymisierung.
   „Munchen“ zu „München“. Das Ergebnis nennt sie als Hinweis. Ableitungen
   („Kieler“) zählen nicht. Automatisch ersetzt wird nichts: Jede Variante
   braucht für den Rückweg einen eigenen Platzhalter.
+- **Geschäftsidee in Anträgen (Typ `IDEE`, ab 1.1, Wunsch Henrik)**: Für
+  EXIST-Anträge und das Gründungsstipendium SH soll eine externe KI Markt,
+  Wettbewerb und Geschäftsmodell prüfen können, ohne die Idee zu erfahren.
+  - Eigener Durchgang `finde_idee_mit_llm`: Das Modell meldet Textstellen
+    (Satzteil bis ein Satz, höchstens `IDEE_MAX_ZEICHEN`), die verraten, *wie*
+    die Lösung funktioniert, plus je eine allgemeine Umschreibung. Bleiben
+    sollen Branche, Zielgruppe, Problem, Geschäftsmodell, Preise, Marktzahlen
+    (Henrik, 15.12.2026).
+  - Schutzstufe `vorsichtig` / `ausgewogen` (Standard) / `streng`
+    (`IDEE_STUFEN`), jede schließt die vorige ein; gespeichert als
+    `idee_stufe` in der Einstellungsdatei.
+  - Ersatz `[IDEE_1: Umschreibung]` (`ersatztexte`). Steht in der
+    Umschreibung etwas, das selbst ersetzt wird, kommt dort dessen blosser
+    Platzhalter hin. Klammern/Doppelpunkte werden aus der Umschreibung
+    entfernt (`bereinige_umschreibung`), damit der Rückweg eindeutig bleibt.
+    Der Rückweg erkennt `[IDEE_1]`, `IDEE_1` und `[IDEE_1: …]` (auch mit
+    einem inneren Platzhalter). Die Umschreibung steht im Schlüssel.
+  - Weiterhin gilt „das Modell findet nur“: Stellen, die nicht zeichengenau
+    im Text stehen, werden verworfen und als Hinweis gezählt.
+  - Teilstellen einer längeren Stelle werden wie Schreibweisen gruppiert
+    (`[IDEE_1B]`).
+  - Bekannte Wettbewerber bleiben lesbar: Mit Häkchen „Geschäftsidee“ fragt
+    die Namenssuche zusätzlich nach `WETTBEWERBER`; diese kommen als FIRMA
+    ohne Häkchen in die Liste (Quelle „Wettbewerber, bleibt“), Kurzformen
+    ebenso. Ohne das Häkchen ändert sich an der Namenssuche nichts.
+  - PDF: Ein Ersatz aus mehreren Wörtern, dessen Treffer über mehrere Zeilen
+    lief, wird auf diese Zeilen verteilt (`_verteile`), sonst liefe er über
+    den Rand.
+  - `finde_aehnliche` übergeht IDEE-Stellen (gewöhnliche Wörter, sonst nur
+    Fehlalarme).
+  - Häkchen standardmäßig an: Henrik nutzt das Werkzeug für Anträge.
 - **Hausnummer hinter einer ersetzten Adresse** (`[ADRESSE_1] 40`) meldet
   die Kontrollprüfung als „möglich“: Die Straße wurde dann ohne Nummer
   erkannt, oft weil die Texterkennung den Namen verstümmelt hat.
@@ -136,6 +168,9 @@ Streng genommen Pseudonymisierung.
   wird die exe nur auf GitHub gebaut.
 
 ## Offene Punkte
+- Geschäftsidee: Qualität mit dem kleinen Standardmodell (Gemma 3n E4B) an
+  echten Anträgen noch nicht geprüft; lange Stellen gibt es oft nicht
+  zeichengenau wieder (werden dann verworfen und gemeldet).
 - Echtes LM-Studio-Modell unter Windows noch nicht durchgetestet.
 - Bildschirmleseprogramme erkennen CustomTkinter-Elemente kaum.
 - Dauerhafte Liste „immer ersetzen“ (z.B. CAU, eigener Name) fehlt.

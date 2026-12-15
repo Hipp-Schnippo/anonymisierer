@@ -6,6 +6,13 @@ Platzhalter wie `[PERSON_1]` ersetzt. Die Antwort der KI wird anschließend
 auf demselben Rechner zurückübersetzt. Die Zuordnung (der „Schlüssel“)
 verlässt den Rechner nie.
 
+Für Gründungs- und Förderanträge (EXIST, Gründungsstipendium SH) schützt er
+auf Wunsch auch die Geschäftsidee: Die Stellen, die verraten, wie die Lösung
+funktioniert, werden durch eine allgemeine Beschreibung ersetzt
+(`[IDEE_1: tragbares Messgerät für Sportler]`). Markt, Zielgruppe,
+Wettbewerber und Geschäftsmodell bleiben lesbar, damit eine KI den Antrag
+trotzdem bewerten kann.
+
 - Läuft komplett lokal. Namen findet ein lokales Sprachmodell in
   [LM Studio](https://lmstudio.ai) (Standard: `google/gemma-3n-e4b`, wird
   beim Start automatisch geladen, bei Bedarf nach Rückfrage heruntergeladen).

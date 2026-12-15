@@ -10,6 +10,11 @@ Projekten im Dokument FINDEN und als Liste zurueckgeben. Es schreibt nichts um.
 Jeder gemeldete Treffer wird anschliessend im Code geprueft: nur was
 zeichengenau im Dokument steht, wird uebernommen (ein erfundener Name kann
 also nie in die Liste geraten).
+
+Zweiter, eigener Durchgang fuer Antraege (finde_idee_mit_llm): Das Modell
+findet die Textstellen, die den Kern einer Geschaeftsidee verraten, und
+schlaegt fuer jede eine allgemeine Umschreibung vor. Auch hier gilt: nur
+Stellen, die zeichengenau im Dokument stehen; ersetzt wird im Code.
 """
 
 import ipaddress
@@ -18,7 +23,8 @@ import re
 from urllib.parse import urlparse
 
 import lm_studio
-from anonymisierer_kern import Eintrag, LLM_TYPEN, normalisiere_leerraum, schluessel_fuer
+from anonymisierer_kern import (Eintrag, NAMEN_TYPEN, bereinige_umschreibung, normalisiere_leerraum,
+                                schluessel_fuer)
 
 STANDARD_URL = lm_studio.STANDARD_URL
 
@@ -51,6 +57,87 @@ Regeln:
 Antworte AUSSCHLIESSLICH mit JSON in genau dieser Form, ohne Erklärung:
 {"treffer": [{"text": "...", "typ": "PERSON"}]}
 Wenn nichts zu finden ist: {"treffer": []}
+
+Textausschnitt:
+---
+%s
+---
+
+Antworte NUR mit dem JSON-Objekt."""
+
+# Nur bei Antraegen (Kaestchen "Geschaeftsidee" an): Bekannte Wettbewerber
+# muessen fuer eine Wettbewerbsanalyse lesbar bleiben. Das Modell meldet sie
+# eigens; sie erscheinen in der Liste, aber ohne Haekchen.
+PROMPT_WETTBEWERBER = """\
+- WETTBEWERBER: bekannte, am Markt etablierte Unternehmen und deren Produkte, \
+die als Wettbewerber, Konkurrenz, Marktbegleiter oder bestehende Alternative \
+genannt werden (nicht das eigene Vorhaben, nicht Partner oder Kunden)
+"""
+_PROMPT_ANKER = "Technologien, Förderkennzeichen\n"
+
+# Schutzstufen fuer die Geschaeftsidee: (was finden, wie allgemein umschreiben).
+# Jede Stufe schliesst die vorige ein.
+_IDEE_TECHNIK = ("- das technische Geheimnis: genaue Funktionsweise, Verfahrensschritte, "
+                 "Materialien, Rezepturen, Algorithmen, Konstruktionsdetails")
+_IDEE_USP = ("- das konkrete Alleinstellungsmerkmal: was die Lösung genau anders oder besser "
+             "macht als bestehende Angebote\n"
+             "- eigene Messergebnisse, Leistungswerte, Forschungsergebnisse und Details des "
+             "Prototyps")
+_IDEE_PRODUKT = ("- konkrete Beschreibungen des eigenen Produkts, eigene Fachbegriffe für die "
+                 "Lösung, besondere Anwendungsfälle und Kombinationen, die zusammen auf die "
+                 "Idee schließen lassen")
+IDEE_STUFEN = {
+    "vorsichtig": (_IDEE_TECHNIK,
+                   "die Art der Lösung und ihren Nutzen noch recht konkret nennt "
+                   "(Produktart, Anwendungsfeld, Vorteil)"),
+    "ausgewogen": (_IDEE_TECHNIK + "\n" + _IDEE_USP,
+                   "Produktart, Anwendungsfeld und Nutzen allgemein nennt, aber nicht, wie "
+                   "die Lösung funktioniert oder was genau sie besonders macht"),
+    "streng": (_IDEE_TECHNIK + "\n" + _IDEE_USP + "\n" + _IDEE_PRODUKT,
+               "nur noch Branche, grobe Produktkategorie und den Nutzen für die Kunden nennt"),
+}
+IDEE_STANDARD_STUFE = "ausgewogen"
+
+# Laengste Textstelle, die als Teil der Idee uebernommen wird. Laengere
+# Stellen naehmen der Bewertung zu viel Kontext; das Modell soll Satzteile
+# melden, nicht Absaetze.
+IDEE_MAX_ZEICHEN = 400
+
+PROMPT_IDEE = """Du hilfst, einen Gründungs- oder Förderantrag (z. B. EXIST, \
+Gründungsstipendium) zu schützen, bevor eine externe KI ihn bewertet. Die externe \
+KI soll Markt, Wettbewerb und Geschäftsmodell prüfen können, darf aber den KERN \
+der Geschäftsidee nicht erfahren.
+
+Finde im Textausschnitt die Stellen, die den Kern verraten:
+%s
+
+NICHT melden (bleibt lesbar, wird für die Bewertung gebraucht):
+- Branche, Zielgruppe, Kundengruppen, das Problem oder der Bedarf der Kunden
+- Geschäftsmodell (z. B. Abo, Lizenz, Verkauf), Preise, Umsätze, Kosten, Marktgrößen, Marktzahlen
+- Namen von Wettbewerbern und deren Produkten, Beschreibungen bestehender Lösungen
+- allgemeine Fachwörter wie "Sensor", "App", "Software", "Plattform"
+- Namen von Personen, Firmen und Orten (werden anders behandelt)
+
+Schreibe für jede Stelle eine neutrale Umschreibung, die %s. Die Umschreibung \
+enthält keine Wörter der Stelle, die die Lösung verraten, ist höchstens so lang \
+wie die Stelle und passt grammatisch an ihren Platz im Satz. Ist der Text \
+englisch, schreibe die Umschreibung auf Englisch.
+
+Regeln:
+- Gib jede Stelle ZEICHENGENAU so wieder, wie sie im Text steht: ein \
+zusammenhängender Satzteil oder höchstens ein Satz, kein ganzer Absatz.
+- Melde einen Fachbegriff, der die Lösung verrät, zusätzlich einzeln, wenn er \
+auch an anderen Stellen vorkommt.
+- Erfinde nichts. Wenn der Ausschnitt nichts über die Lösung verrät, melde nichts.
+
+Beispiel (erfunden):
+Text: "Unser Pflaster misst mit Mikronadeln aus Chitosan den Laktatwert im Schweiß."
+Antwort: {"stellen": [{"text": "mit Mikronadeln aus Chitosan den Laktatwert im Schweiß", \
+"umschreibung": "ohne Blutentnahme einen Stoffwechselwert"}]}
+
+Antworte AUSSCHLIESSLICH mit JSON in genau dieser Form, ohne Erklärung:
+{"stellen": [{"text": "...", "umschreibung": "..."}]}
+Wenn nichts zu finden ist: {"stellen": []}
 
 Textausschnitt:
 ---
@@ -133,9 +220,10 @@ def teile_in_abschnitte(text, groesse=ABSCHNITT_ZEICHEN):
     return abschnitte
 
 
-def _lese_treffer(antwort_text):
-    """Holt die Trefferliste aus der Modellantwort -- tolerant gegenueber
-    Markdown-Codebloecken, Vor-/Nachtext und abgeschnittenem JSON."""
+def _lese_json(antwort_text):
+    """(daten, bereinigter_text) aus der Modellantwort -- tolerant gegenueber
+    Markdown-Codebloecken und Vor-/Nachtext. daten ist None, wenn nichts
+    Lesbares drinsteht."""
     bereinigt = re.sub(r"^```(?:json)?|```$", "", antwort_text.strip(), flags=re.MULTILINE).strip()
     daten = None
     try:
@@ -147,6 +235,13 @@ def _lese_treffer(antwort_text):
                 daten = json.loads(m.group(0))
             except ValueError:
                 daten = None
+    return daten, bereinigt
+
+
+def _lese_treffer(antwort_text):
+    """Holt die Trefferliste aus der Modellantwort -- tolerant gegenueber
+    Markdown-Codebloecken, Vor-/Nachtext und abgeschnittenem JSON."""
+    daten, bereinigt = _lese_json(antwort_text)
     if isinstance(daten, dict):
         daten = daten.get("treffer", daten.get("entities", []))
     if isinstance(daten, list):
@@ -159,7 +254,40 @@ def _lese_treffer(antwort_text):
     return None
 
 
-def finde_namen_mit_llm(text, url, model, typen, melde=None, abbruch=None, timeout=300):
+def _lese_stellen(antwort_text):
+    """Wie _lese_treffer, fuer den Durchgang Geschaeftsidee: Liste von
+    (text, umschreibung) oder None."""
+    daten, bereinigt = _lese_json(antwort_text)
+    if isinstance(daten, dict):
+        daten = daten.get("stellen", daten.get("treffer", []))
+    if isinstance(daten, list):
+        return [(d.get("text"), d.get("umschreibung") or d.get("ersatz") or "")
+                for d in daten if isinstance(d, dict)]
+    paare = re.findall(r'\{\s*"text"\s*:\s*"((?:[^"\\]|\\.)*)"\s*,\s*"umschreibung"\s*:\s*"((?:[^"\\]|\\.)*)"',
+                       bereinigt)
+    if paare:
+        return [(json.loads(f'"{t}"'), json.loads(f'"{u}"')) for t, u in paare]
+    return None
+
+
+def _frage_modell(url, model, inhalt, timeout, max_tokens):
+    """Eine Anfrage an LM Studio; gibt den Antworttext zurueck."""
+    # Systemanweisung bewusst in der Nutzernachricht: manche lokalen
+    # Modelle (z.B. Mistral 7B) lehnen eine eigene System-Rolle ab.
+    payload = {
+        "messages": [{"role": "user", "content": inhalt}],
+        "max_tokens": max_tokens,
+        "temperature": 0.0,
+    }
+    if model:
+        payload["model"] = model
+    antwort = lm_studio.post(url, payload, timeout)  # ohne Proxy
+    antwort.raise_for_status()
+    return antwort.json()["choices"][0]["message"]["content"]
+
+
+def finde_namen_mit_llm(text, url, model, typen, melde=None, abbruch=None, timeout=300,
+                        wettbewerber_behalten=False):
     """
     Laesst das lokale Modell das Dokument abschnittsweise nach Namen absuchen.
 
@@ -167,11 +295,18 @@ def finde_namen_mit_llm(text, url, model, typen, melde=None, abbruch=None, timeo
     fehlgeschlagene_abschnitte ist WICHTIG: konnte ein Abschnitt nicht
     geprueft werden, darf das nicht still untergehen -- sonst sieht die
     Trefferliste vollstaendig aus, obwohl ein Teil des Dokuments ungeprueft ist.
+
+    wettbewerber_behalten: bekannte Wettbewerber werden eigens gesucht und
+    als FIRMA ohne Haekchen geliefert (quelle "wettbewerber").
     """
 
-    gewuenscht = [t for t in LLM_TYPEN if t in typen]
+    gewuenscht = [t for t in NAMEN_TYPEN if t in typen]
     if not gewuenscht:
         return [], [], 0
+    wettbewerber_behalten = wettbewerber_behalten and "FIRMA" in gewuenscht
+    vorlage = PROMPT
+    if wettbewerber_behalten:
+        vorlage = PROMPT.replace(_PROMPT_ANKER, _PROMPT_ANKER + PROMPT_WETTBEWERBER)
 
     abschnitte = teile_in_abschnitte(text)
     text_norm = schluessel_fuer(text)
@@ -183,19 +318,8 @@ def finde_namen_mit_llm(text, url, model, typen, melde=None, abbruch=None, timeo
             break
         if melde:
             melde(nr, len(abschnitte))
-        # Systemanweisung bewusst in der Nutzernachricht: manche lokalen
-        # Modelle (z.B. Mistral 7B) lehnen eine eigene System-Rolle ab.
-        payload = {
-            "messages": [{"role": "user", "content": PROMPT % abschnitt}],
-            "max_tokens": 1500,
-            "temperature": 0.0,
-        }
-        if model:
-            payload["model"] = model
         try:
-            antwort = lm_studio.post(url, payload, timeout)  # ohne Proxy
-            antwort.raise_for_status()
-            inhalt = antwort.json()["choices"][0]["message"]["content"]
+            inhalt = _frage_modell(url, model, vorlage % abschnitt, timeout, 1500)
             treffer = _lese_treffer(inhalt)
         except Exception as e:
             fehlgeschlagen.append((nr, str(e)))
@@ -209,6 +333,11 @@ def finde_namen_mit_llm(text, url, model, typen, melde=None, abbruch=None, timeo
                 continue
             begriff = normalisiere_leerraum(roh_text).strip(" ,;:\"'„“")
             typ = str(roh_typ or "").upper()
+            wettbewerber = typ == "WETTBEWERBER"
+            if wettbewerber:
+                if not wettbewerber_behalten:
+                    continue
+                typ = "FIRMA"
             k = schluessel_fuer(begriff)
             if typ not in gewuenscht or len(begriff) < 2 or k in gesehen:
                 continue
@@ -217,6 +346,64 @@ def finde_namen_mit_llm(text, url, model, typen, melde=None, abbruch=None, timeo
             if k not in text_norm:      # steht so nicht im Dokument -> erfunden/umformuliert
                 continue
             gesehen.add(k)
-            eintraege.append(Eintrag(begriff, typ, quelle="ki"))
+            if wettbewerber:
+                eintraege.append(Eintrag(begriff, typ, quelle="wettbewerber", aktiv=False))
+            else:
+                eintraege.append(Eintrag(begriff, typ, quelle="ki"))
 
     return eintraege, fehlgeschlagen, len(abschnitte)
+
+
+def finde_idee_mit_llm(text, url, model, stufe=IDEE_STANDARD_STUFE, melde=None, abbruch=None,
+                       timeout=300):
+    """
+    Laesst das lokale Modell die Textstellen finden, die den Kern einer
+    Geschaeftsidee verraten, und je eine allgemeine Umschreibung vorschlagen.
+
+    Gibt (eintraege, fehlgeschlagene_abschnitte, anzahl_abschnitte,
+    verworfen) zurueck. verworfen zaehlt Stellen, die das Modell meldete,
+    die aber so nicht im Dokument stehen (umformuliert) oder zu lang sind --
+    die Oberflaeche weist darauf hin, damit niemand sich auf eine
+    vollstaendige Liste verlaesst.
+    """
+    kriterien, umschreibung = IDEE_STUFEN.get(stufe, IDEE_STUFEN[IDEE_STANDARD_STUFE])
+    abschnitte = teile_in_abschnitte(text)
+    text_norm = schluessel_fuer(text)
+    eintraege, gesehen, fehlgeschlagen, verworfen = [], set(), [], 0
+
+    lm_studio.pruefe_adresse(url)  # nie Dokumenttext an fremde Adressen
+    for nr, abschnitt in enumerate(abschnitte, start=1):
+        if abbruch is not None and abbruch.is_set():
+            break
+        if melde:
+            melde(nr, len(abschnitte))
+        try:
+            inhalt = _frage_modell(url, model, PROMPT_IDEE % (kriterien, umschreibung, abschnitt),
+                                   timeout, 2000)
+            stellen = _lese_stellen(inhalt)
+        except Exception as e:
+            fehlgeschlagen.append((nr, str(e)))
+            continue
+        if stellen is None:
+            fehlgeschlagen.append((nr, "Antwort des Modells nicht lesbar"))
+            continue
+
+        for roh_text, roh_umschreibung in stellen:
+            if not isinstance(roh_text, str):
+                continue
+            begriff = normalisiere_leerraum(roh_text).strip(" ,;:\"'„“")
+            k = schluessel_fuer(begriff)
+            if len(begriff) < 3 or k in gesehen or k in STOPPWOERTER:
+                continue
+            if not any(z.isalpha() for z in begriff):
+                continue
+            if k not in text_norm or len(begriff) > IDEE_MAX_ZEICHEN:
+                verworfen += 1
+                continue
+            u = bereinige_umschreibung(roh_umschreibung if isinstance(roh_umschreibung, str) else "")
+            if k in schluessel_fuer(u):
+                u = ""          # Umschreibung wiederholt das Original -> nur Platzhalter
+            gesehen.add(k)
+            eintraege.append(Eintrag(begriff, "IDEE", quelle="ki", umschreibung=u))
+
+    return eintraege, fehlgeschlagen, len(abschnitte), verworfen

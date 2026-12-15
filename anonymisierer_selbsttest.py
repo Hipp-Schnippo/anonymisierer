@@ -29,10 +29,13 @@ from anonymisierer_dateien import oeffne_dokument, lies_text
 
 TEXT = ("Zwischen der Nordlicht Sensorik GmbH, Hafenstraße 12, 24103 Kiel, vertreten durch "
         "Dr. Jonas Petersen, und der Beispiel-Universität. Kontakt: j.petersen@nordlicht.example, "
-        "IBAN DE89 3704 0044 0532 0130 00. Herr Petersen unterschreibt.")
+        "IBAN DE89 3704 0044 0532 0130 00. Herr Petersen unterschreibt. Unser Pflaster misst "
+        "mit Mikronadeln aus Chitosan den Laktatwert im Schweiß von Ausdauersportlern.")
 NAMEN = [("Nordlicht Sensorik GmbH", "FIRMA"), ("Dr. Jonas Petersen", "PERSON"),
          ("Beispiel-Universität", "FIRMA")]
-GEHEIM = ["Petersen", "Nordlicht", "Hafenstra", "24103", "DE89", "Beispiel-Univ"]
+# Geschaeftsidee mit Umschreibung (laeuft im PDF ueber einen Zeilenumbruch)
+IDEE = [("mit Mikronadeln aus Chitosan den Laktatwert im Schweiß", "ohne Blutentnahme einen Stoffwechselwert")]
+GEHEIM = ["Petersen", "Nordlicht", "Hafenstra", "24103", "DE89", "Beispiel-Univ", "Mikronadel", "Chitosan"]
 
 _DOCX_TYPES = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
                '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
@@ -82,7 +85,8 @@ def _pruefe_datei(pfad, protokoll):
     dok = oeffne_dokument(pfad)
     typen = [t for _, ts, an in kern.KATEGORIEN if an for t in ts]
     eintraege = kern.fuehre_zusammen(kern.finde_regel_treffer(dok.text, typen),
-                                     [kern.Eintrag(t, typ, quelle="ki") for t, typ in NAMEN])
+                                     [kern.Eintrag(t, typ, quelle="ki") for t, typ in NAMEN]
+                                     + [kern.Eintrag(t, "IDEE", quelle="ki", umschreibung=u) for t, u in IDEE])
     eintraege = kern.leite_schreibweisen_ab(eintraege, dok.text)
     kern.zaehle_vorkommen(eintraege, dok.text)
     eintraege = [e for e in eintraege if e.anzahl]
@@ -95,6 +99,8 @@ def _pruefe_datei(pfad, protokoll):
     reste = [w for w in GEHEIM if w in text_anonym]
     if reste:
         raise AssertionError(f"Nach dem Anonymisieren noch lesbar: {reste}")
+    if "Stoffwechselwert" not in text_anonym:
+        raise AssertionError("Umschreibung der Geschaeftsidee fehlt")
     r = kern.baue_rueckuebersetzer(eintraege)
     oeffne_dokument(anonym).schreibe(zurueck, r, bereinigen=False)
     if kern.normalisiere_leerraum(lies_text(zurueck)) != kern.normalisiere_leerraum(dok.text):
