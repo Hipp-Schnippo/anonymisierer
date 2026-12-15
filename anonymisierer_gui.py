@@ -88,7 +88,7 @@ SEITENLEISTE_TEXT = "#FFFFFF"
 SEITENLEISTE_HINWEIS = "#D0D0D0"
 
 # Versionsnummer: steht im Namen der zip am Release (exe-bauen.yml liest sie hier aus).
-VERSION = "1.0"
+VERSION = "1.1"
 
 SCHRIFT = 14          # Grundgroesse; ueber "Schrift groesser/kleiner" skalierbar
 SCHRIFT_KLEIN = 13
@@ -175,7 +175,7 @@ def oeffne_im_dateimanager(pfad):
 HILFE_TEXT = """\
 WOZU DIENT DIESES PROGRAMM?
 
-Sie möchten ein Dokument (Vertrag, Brief, Bericht, Antrag …) von einer KI im Internet \
+Sie möchten ein Dokument (Antrag, Vertrag, Brief, Bericht …) von einer KI im Internet \
 prüfen oder zusammenfassen lassen. Das Dokument enthält aber Namen, Firmen und Adressen, \
 die nicht nach außen dürfen.
 
@@ -208,10 +208,9 @@ WICHTIG ZU WISSEN
 • Bitte immer selbst kontrollieren. Das Programm und die lokale KI finden nicht \
 jede Angabe. Schauen Sie die anonymisierte Datei durch, bevor Sie sie weitergeben.
 
-• Der Inhalt des Dokuments bleibt lesbar. Ersetzt werden Namen und Kennungen, \
-nicht der Inhalt selbst. Beschreibt das Dokument eine geheime Erfindung im Detail, \
-ist diese Beschreibung auch in der anonymisierten Datei zu lesen. Solche Begriffe \
-können Sie von Hand zur Liste hinzufügen.
+• Der Inhalt des Dokuments bleibt lesbar. Ersetzt werden Namen und Kennungen. \
+Für Anträge (z. B. EXIST, Gründungsstipendium) gibt es zusätzlich das Häkchen \
+„Geschäftsidee“, siehe unten.
 
 • Der Schlüssel ist genauso vertraulich wie das Dokument. Niemals hochladen oder \
 weitergeben. Ohne Schlüssel kann die Antwort nicht zurückübersetzt werden.
@@ -224,6 +223,31 @@ wird immer entfernt.
 Der Aufbau der Seiten bleibt erhalten.
 
 • Alte Word-Dateien (.doc) bitte zuerst in Word als .docx speichern.
+
+
+GESCHÄFTSIDEE IN ANTRÄGEN SCHÜTZEN
+
+Mit dem Häkchen „Geschäftsidee“ sucht die lokale KI die Stellen, die verraten, \
+wie Ihre Lösung genau funktioniert. Jede Stelle wird durch eine allgemeine \
+Beschreibung ersetzt, zum Beispiel:
+    mit Mikronadeln aus Chitosan den Laktatwert im Schweiß
+    →  [IDEE_1: ohne Blutentnahme einen Stoffwechselwert]
+
+So kann die KI im Internet Markt, Wettbewerb und Geschäftsmodell bewerten, \
+erfährt aber nicht die eigentliche Idee. Branche, Zielgruppe, Preise und \
+Marktzahlen bleiben lesbar. Bekannte Wettbewerber stehen in der Liste ohne \
+Häkchen und bleiben deshalb lesbar.
+
+Wie viel verallgemeinert wird, wählen Sie unter „Schutz der Geschäftsidee“:
+    vorsichtig   nur die Technik, viel Kontext bleibt
+    ausgewogen   Technik und Alleinstellungsmerkmal (empfohlen)
+    streng       auch die Produktbeschreibung, wenig Kontext
+
+In der Liste können Sie jede Beschreibung ändern. Bitte lesen Sie sie: Sie geht \
+an die KI im Internet und darf selbst nichts verraten. Fehlt eine Stelle, \
+markieren Sie sie im Dokument, kopieren Sie sie unten in das Feld und wählen Sie \
+„Geschäftsidee (Kern)“. Nutzen Sie „Hinweis für die KI kopieren“: Dann weiß die \
+KI, dass sie mit einer verallgemeinerten Idee arbeitet.
 
 
 TASTATUR
@@ -605,8 +629,24 @@ class _AnonymisiererOberflaeche:
         haken.grid(row=len(kern.KATEGORIEN) // 2, column=len(kern.KATEGORIEN) % 2, sticky="w",
                    padx=(0, 30), pady=5)
 
+        # Schutzstufe fuer die Geschaeftsidee (Antraege): wie viel der Idee
+        # verallgemeinert wird. Abwaegung Schutz gegen Kontext fuer die Bewertung.
+        z = self._zeile(k2, pady=(0, 12))
+        ctk.CTkLabel(z, text="Schutz der Geschäftsidee:", font=self.f_normal,
+                     text_color=FARBE_TEXT).pack(side="left")
+        stufe = self._config.get("idee_stufe", llm.IDEE_STANDARD_STUFE)
+        self.menue_idee_stufe = self._auswahl(z, list(self.IDEE_STUFEN_ANZEIGE.values()),
+                                              befehl=self._idee_stufe_gewaehlt, breite=200)
+        self.menue_idee_stufe.set(self.IDEE_STUFEN_ANZEIGE.get(stufe, self.IDEE_STUFEN_ANZEIGE["ausgewogen"]))
+        self.menue_idee_stufe.pack(side="left", padx=10)
+        self.lbl_idee_stufe = self._umbruch(ctk.CTkLabel(z, text="", font=self.f_klein,
+                                                         text_color=FARBE_HINWEIS, anchor="w",
+                                                         justify="left"), abzug=480)
+        self.lbl_idee_stufe.pack(side="left", fill="x", expand=True)
+        self._idee_stufe_gewaehlt(self.menue_idee_stufe.get())
+
         k3 = self._kasten(seite, "Gehört das Dokument zu einem früheren?",
-                          "Nur nötig bei mehreren Dateien zum selben Vorgang (z. B. Vertrag und Anlage): "
+                          "Nur nötig bei mehreren Dateien zum selben Vorgang (z. B. Antrag und Anlage): "
                           "Dann bekommen gleiche Namen die gleichen Platzhalter.")
         z = self._zeile(k3)
         self.menue_vorgang = self._auswahl(z, [self.NEUER_SCHLUESSEL], breite=460)
@@ -674,6 +714,26 @@ class _AnonymisiererOberflaeche:
         self._melde("Bereit. Bitte ein Dokument auswählen.")
 
     NEUER_SCHLUESSEL = "– keinem (neues Dokument) –"
+
+    # Schutzstufe Geschaeftsidee: interner Name -> Anzeige, dazu Erklaerung
+    IDEE_STUFEN_ANZEIGE = {"vorsichtig": "vorsichtig", "ausgewogen": "ausgewogen", "streng": "streng"}
+    IDEE_STUFEN_ERKLAERUNG = {
+        "vorsichtig": "Nur die Technik (wie es funktioniert) wird verallgemeinert. Viel Kontext bleibt.",
+        "ausgewogen": "Technik und Alleinstellungsmerkmal werden verallgemeinert. Markt, Zielgruppe "
+                      "und Geschäftsmodell bleiben lesbar.",
+        "streng": "Auch die Produktbeschreibung wird verallgemeinert. Bester Schutz, aber weniger "
+                  "Kontext für die Bewertung.",
+    }
+
+    def _idee_stufe(self):
+        anzeige = self.menue_idee_stufe.get()
+        return next((k for k, v in self.IDEE_STUFEN_ANZEIGE.items() if v == anzeige),
+                    llm.IDEE_STANDARD_STUFE)
+
+    def _idee_stufe_gewaehlt(self, _anzeige=None):
+        stufe = self._idee_stufe()
+        self.lbl_idee_stufe.configure(text=self.IDEE_STUFEN_ERKLAERUNG.get(stufe, ""))
+        speichere_config({"idee_stufe": stufe})
 
     # ---------- Reiter 2: Zurueckuebersetzen ----------
 
@@ -959,6 +1019,9 @@ class _AnonymisiererOberflaeche:
             speichere_config({"lm_studio_freigabe": llm.lm_studio.basis_url(url)})
 
         pfad = self._datei_pfad
+        mit_idee = "IDEE" in typen
+        mit_namen = any(t in kern.NAMEN_TYPEN for t in typen)
+        idee_stufe = self._idee_stufe()
         self._leere_liste()
         self._melde("Dokument wird gelesen …", "arbeit")
 
@@ -983,27 +1046,54 @@ class _AnonymisiererOberflaeche:
                     weiter = self._frage_aus_thread(
                         "Lokale KI nicht erreichbar",
                         f"{meldung}\n\nOhne die lokale KI werden Namen von Personen, Firmen und Orten "
-                        f"NICHT automatisch gefunden. Sie müssten diese von Hand eintragen.\n\n"
+                        f"NICHT automatisch gefunden"
+                        f"{' und die Geschäftsidee NICHT geschützt' if mit_idee else ''}. "
+                        f"Sie müssten diese von Hand eintragen.\n\n"
                         f"Ohne KI fortfahren?")
                     if not weiter:
                         self._ui(lambda: self._melde("Abgebrochen. Bitte LM Studio starten und erneut prüfen.", "warnung"))
                         return
                     hinweise.append("Die lokale KI war nicht erreichbar. Namen von Personen, Firmen "
-                                    "und Orten wurden NICHT automatisch gesucht.")
+                                    "und Orten wurden NICHT automatisch gesucht"
+                                    + (", die Geschäftsidee wurde NICHT geschützt." if mit_idee else "."))
                 else:
-                    def ki_fortschritt(nr, gesamt):
-                        self._ui(lambda: (self.fortschritt.set(0.3 + 0.7 * (nr - 1) / max(gesamt, 1)),
-                                          self._melde(f"Die lokale KI sucht nach Namen … Abschnitt {nr} von {gesamt}",
-                                                      "arbeit")))
-                    ki, fehlgeschlagen, anzahl = llm.finde_namen_mit_llm(
-                        text, url, modell_name, typen, melde=ki_fortschritt, abbruch=self._abbruch)
+                    # Fortschritt: Lesen bis 30 %, dann Namen und Idee je zur Haelfte
+                    anteil = 0.7 / (int(mit_namen) + int(mit_idee))
+
+                    def fortschritt(start, was):
+                        def melde(nr, gesamt):
+                            self._ui(lambda: (self.fortschritt.set(start + anteil * (nr - 1) / max(gesamt, 1)),
+                                              self._melde(f"Die lokale KI sucht {was} … Abschnitt {nr} von {gesamt}",
+                                                          "arbeit")))
+                        return melde
+
+                    if mit_namen:
+                        ki, fehlgeschlagen, anzahl = llm.finde_namen_mit_llm(
+                            text, url, modell_name, typen, melde=fortschritt(0.3, "nach Namen"),
+                            abbruch=self._abbruch, wettbewerber_behalten=mit_idee)
+                        if fehlgeschlagen:
+                            nummern = ", ".join(str(nr) for nr, _ in fehlgeschlagen)
+                            hinweise.append(f"{len(fehlgeschlagen)} von {anzahl} Abschnitt(en) konnte die lokale KI "
+                                            f"nicht prüfen (Abschnitt {nummern}). Dort wurden Namen evtl. "
+                                            f"nicht gefunden – bitte besonders genau kontrollieren.")
+                    if mit_idee and not self._abbruch.is_set():
+                        idee, fehlgeschlagen, anzahl, verworfen = llm.finde_idee_mit_llm(
+                            text, url, modell_name, idee_stufe,
+                            melde=fortschritt(0.3 + anteil * int(mit_namen), "den Kern der Geschäftsidee"),
+                            abbruch=self._abbruch)
+                        ki = ki + idee
+                        if fehlgeschlagen:
+                            nummern = ", ".join(str(nr) for nr, _ in fehlgeschlagen)
+                            hinweise.append(f"{len(fehlgeschlagen)} von {anzahl} Abschnitt(en) konnte die lokale KI "
+                                            f"nicht auf die Geschäftsidee prüfen (Abschnitt {nummern}). Bitte dort "
+                                            f"selbst nach Beschreibungen der Lösung suchen.")
+                        if verworfen:
+                            hinweise.append(f"{verworfen} Stelle(n), die die KI zur Geschäftsidee meldete, standen so "
+                                            f"nicht im Text und wurden verworfen. Bitte prüfen, ob die Lösung "
+                                            f"irgendwo noch genau beschrieben ist, und solche Stellen von Hand "
+                                            f"als „Geschäftsidee (Kern)“ hinzufügen.")
                     if self._abbruch.is_set():
                         hinweise.append("Die Suche wurde abgebrochen. Die Liste ist unvollständig.")
-                    if fehlgeschlagen:
-                        nummern = ", ".join(str(nr) for nr, _ in fehlgeschlagen)
-                        hinweise.append(f"{len(fehlgeschlagen)} von {anzahl} Abschnitt(en) konnte die lokale KI "
-                                        f"nicht prüfen (Abschnitt {nummern}). Dort wurden Namen evtl. "
-                                        f"nicht gefunden – bitte besonders genau kontrollieren.")
 
             eintraege = kern.fuehre_zusammen(regel, ki)
             eintraege = kern.leite_schreibweisen_ab(eintraege, text)
@@ -1049,18 +1139,37 @@ class _AnonymisiererOberflaeche:
         zeile.pack(fill="x", padx=6, pady=2)
         herkunft = kern.QUELLE_ANZEIGE.get(eintrag.quelle, eintrag.quelle)
         ctk.CTkLabel(zeile, text=f"{eintrag.anzahl}× im Dokument  ·  {herkunft}", font=self.f_klein,
-                     text_color=FARBE_HINWEIS, width=190, anchor="w").pack(side="right", padx=(10, 4))
+                     text_color=FARBE_HINWEIS, width=250, anchor="w").pack(side="right", padx=(10, 4))
         menue = self._auswahl(zeile, list(kern.TYPEN.values()), breite=230)
         menue.set(kern.TYPEN[eintrag.typ])
         menue.pack(side="right")
         anzeige = eintrag.text if len(eintrag.text) <= 48 else eintrag.text[:46] + "…"
         haken, var = self._haken(zeile, anzeige, eintrag.aktiv)
         haken.pack(side="left", padx=(4, 8))
+        feld = None
+        if eintrag.typ == "IDEE":
+            # Geschaeftsidee: ganze Textstelle zeigen und die Umschreibung
+            # aenderbar machen -- sie geht an die externe KI.
+            unter = ctk.CTkFrame(self.liste, fg_color="transparent")
+            unter.pack(fill="x", padx=(40, 6), pady=(0, 6))
+            if len(eintrag.text) > 48:
+                self._umbruch(ctk.CTkLabel(unter, text=f"„{eintrag.text}“", font=self.f_klein,
+                                           text_color=FARBE_HINWEIS, anchor="w", justify="left"),
+                              abzug=120).pack(fill="x")
+            z = ctk.CTkFrame(unter, fg_color="transparent")
+            z.pack(fill="x")
+            ctk.CTkLabel(z, text="Ersetzen durch:", font=self.f_klein,
+                         text_color=FARBE_TEXT).pack(side="left")
+            feld = ctk.CTkEntry(z, font=self.f_klein, height=32,
+                                placeholder_text="allgemeine Beschreibung (leer = nur Platzhalter)")
+            if eintrag.umschreibung:
+                feld.insert(0, eintrag.umschreibung)
+            feld.pack(side="left", fill="x", expand=True, padx=(8, 0))
         self._eintraege.append(eintrag)
-        self._zeilen.append((eintrag, var, menue))
+        self._zeilen.append((eintrag, var, menue, feld))
 
     def _alle_setzen(self, wert):
-        for _, var, _ in self._zeilen:
+        for _, var, _, _ in self._zeilen:
             var.set(wert)
 
     def _begriff_hinzufuegen(self):
@@ -1088,10 +1197,12 @@ class _AnonymisiererOberflaeche:
         if self._dokument is None or not self._zeilen:
             return
         nach_anzeige = {v: k for k, v in kern.TYPEN.items()}
-        for eintrag, var, menue in self._zeilen:
+        for eintrag, var, menue, feld in self._zeilen:
             eintrag.aktiv = bool(var.get())
             eintrag.typ = nach_anzeige.get(menue.get(), eintrag.typ)
             eintrag.platzhalter = ""
+            if feld is not None:
+                eintrag.umschreibung = kern.bereinige_umschreibung(feld.get())
         if not any(e.aktiv for e in self._eintraege):
             self._melde("Es ist nichts angehakt. Bitte mindestens einen Begriff auswählen.", "warnung")
             return
@@ -1187,7 +1298,7 @@ class _AnonymisiererOberflaeche:
             oeffne_im_dateimanager(os.path.dirname(self._ausgabe_pfad))
 
     def _ki_hinweis_kopieren(self):
-        self._in_zwischenablage(kern.KI_HINWEIS)
+        self._in_zwischenablage(kern.ki_hinweis(self._eintraege))
         self._melde("Hinweis für die KI kopiert. In der KI mit Strg+V einfügen.", "gut")
 
     def _anonymen_text_kopieren(self):

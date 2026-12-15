@@ -236,6 +236,150 @@ class RegelLueckenTests(unittest.TestCase):
         self.assertEqual([w for w, _ in ohne if w.startswith("[ADRESSE")], [])
 
 
+# ------------------------------------------------------------
+# Geschaeftsidee in Antraegen (Typ IDEE): Kern verallgemeinern,
+# Kontext (Markt, Wettbewerb, Geschaeftsmodell) behalten
+# ------------------------------------------------------------
+
+ANTRAG = """EXIST-Gründungsstipendium: Vorhabenbeschreibung
+
+Das Team um Dr. Jonas Petersen entwickelt ein Pflaster für Ausdauersportler. Unser Pflaster \
+misst mit Mikronadeln aus Chitosan den Laktatwert im Schweiß und sendet ihn an eine App.
+Zielgruppe sind ambitionierte Freizeitsportler, der Markt für Sport-Wearables in Deutschland \
+liegt bei 1,2 Mrd. EUR. Wettbewerber sind die Pulsar Wearables AG und das Produkt FitBand Pro.
+Geschäftsmodell: Verkauf des Pflasters für 9,90 EUR je Stück im Abo. Die Mikronadeln aus \
+Chitosan lösen sich nach 12 Stunden auf.
+"""
+
+IDEE_STELLEN = [
+    ("mit Mikronadeln aus Chitosan den Laktatwert im Schweiß", "ohne Blutentnahme einen Stoffwechselwert"),
+    ("Mikronadeln aus Chitosan", "ein neuartiges Messprinzip"),
+]
+
+
+def baue_antrag_eintraege(text=ANTRAG):
+    eintraege = [kern.Eintrag("Dr. Jonas Petersen", "PERSON", quelle="ki"),
+                 kern.Eintrag("Pulsar Wearables AG", "FIRMA", quelle="wettbewerber", aktiv=False)]
+    eintraege += [kern.Eintrag(t, "IDEE", quelle="ki", umschreibung=u) for t, u in IDEE_STELLEN]
+    eintraege = kern.leite_schreibweisen_ab(eintraege, text)
+    kern.zaehle_vorkommen(eintraege, text)
+    return kern.vergib_platzhalter(eintraege, text=text)
+
+
+class GeschaeftsideeTests(unittest.TestCase):
+
+    def test_kategorie_vorhanden_und_an(self):
+        self.assertIn(("Geschäftsidee (Kern schützen, Kontext behalten)", ("IDEE",), True), kern.KATEGORIEN)
+        self.assertIn("IDEE", kern.LLM_TYPEN)
+        self.assertNotIn("IDEE", kern.NAMEN_TYPEN)
+
+    def test_kern_weg_kontext_bleibt(self):
+        eintraege = baue_antrag_eintraege()
+        anonym = kern.baue_anonymisierer(eintraege).auf_text(ANTRAG)
+        for wort in ("Mikronadel", "Chitosan", "Laktat", "Petersen"):
+            self.assertNotIn(wort, anonym)
+        self.assertIn("misst [IDEE_1: ohne Blutentnahme einen Stoffwechselwert] und sendet", anonym)
+        self.assertIn("Die [IDEE_1B: ein neuartiges Messprinzip] lösen sich", anonym)
+        # Teilstelle der laengeren Stelle: gleiche Nummer mit Buchstabe
+        # Kontext fuer die Bewertung bleibt lesbar, Wettbewerber ebenso
+        for wort in ("Ausdauersportler", "1,2 Mrd. EUR", "Pulsar Wearables AG", "FitBand Pro",
+                     "9,90 EUR", "im Abo"):
+            self.assertIn(wort, anonym)
+        sicher, _ = kern.finde_reste(anonym, eintraege)
+        self.assertEqual(sicher, [])
+        self.assertEqual(kern.finde_aehnliche(anonym, eintraege), [])
+
+    def test_rueckweg_mit_und_ohne_umschreibung(self):
+        eintraege = baue_antrag_eintraege()
+        anonym = kern.baue_anonymisierer(eintraege).auf_text(ANTRAG)
+        r = kern.baue_rueckuebersetzer(eintraege)
+        self.assertEqual(r.auf_text(anonym), ANTRAG)
+        # So schreiben externe KIs die Platzhalter typischerweise zurueck
+        antwort = ("Die Lösung [IDEE_1] ist neu. \\[IDEE\\_1: ohne Blutentnahme\\] klingt gut, "
+                   "IDEE_1B ebenso, [Idee 1: ein Wert für [PERSON_1]] auch.")
+        r = kern.baue_rueckuebersetzer(eintraege)
+        zurueck = r.auf_text(antwort)
+        self.assertEqual(r.unbekannt, {})
+        self.assertEqual(zurueck.count("mit Mikronadeln aus Chitosan den Laktatwert im Schweiß"), 3)
+        self.assertIn("Mikronadeln aus Chitosan ebenso", zurueck)
+
+    def test_umschreibung_verraet_nichts_was_ersetzt_wird(self):
+        eintraege = [kern.Eintrag("Dr. Jonas Petersen", "PERSON"),
+                     kern.Eintrag("Mikronadeln aus Chitosan", "IDEE", umschreibung="Messprinzip"),
+                     kern.Eintrag("den Laktatwert im Schweiß", "IDEE",
+                                  umschreibung="Wert, gemessen über [Mikronadeln aus Chitosan] von Dr. Jonas Petersen")]
+        kern.vergib_platzhalter(eintraege, text=ANTRAG)
+        anonym = kern.baue_anonymisierer(eintraege).auf_text(ANTRAG)
+        self.assertNotIn("Chitosan", anonym)
+        self.assertNotIn("Petersen", anonym)
+        self.assertIn("[IDEE_2: Wert, gemessen über [IDEE_1] von [PERSON_1]]", anonym)
+        r = kern.baue_rueckuebersetzer(eintraege)
+        self.assertEqual(r.auf_text(anonym), ANTRAG)
+
+    def test_ohne_umschreibung_nur_platzhalter(self):
+        e = kern.Eintrag("Mikronadeln aus Chitosan", "IDEE")
+        kern.vergib_platzhalter([e], text=ANTRAG)
+        self.assertIn("Die [IDEE_1] lösen", kern.baue_anonymisierer([e]).auf_text(ANTRAG))
+        # Umschreibung bei anderen Typen wird ignoriert
+        p = kern.Eintrag("Dr. Jonas Petersen", "PERSON", umschreibung="ein Mann")
+        kern.vergib_platzhalter([p], text=ANTRAG)
+        self.assertIn("um [PERSON_1] entwickelt", kern.baue_anonymisierer([p]).auf_text(ANTRAG))
+
+    def test_umschreibung_wird_bereinigt(self):
+        self.assertEqual(kern.bereinige_umschreibung(" [Gerät]\n für  Sportler. "), "Gerät für Sportler")
+        lang = kern.bereinige_umschreibung("wort " * 100)
+        self.assertLessEqual(len(lang), kern.UMSCHREIBUNG_MAX + 2)
+
+    def test_wettbewerber_kurzform_bleibt_ebenfalls(self):
+        text = "Pulsar Wearables AG ist Marktführer. Pulsar Wearables verkauft viel, Pulsar Wearables wächst."
+        eintraege = kern.leite_schreibweisen_ab(
+            [kern.Eintrag("Pulsar Wearables AG", "FIRMA", quelle="wettbewerber", aktiv=False)], text)
+        kurz = [e for e in eintraege if e.text == "Pulsar Wearables"]
+        self.assertEqual(len(kurz), 1)
+        self.assertFalse(kurz[0].aktiv)
+        self.assertEqual(kurz[0].quelle, "wettbewerber")
+
+    def test_schluessel_behaelt_umschreibung(self):
+        eintraege = baue_antrag_eintraege()
+        with tempfile.TemporaryDirectory() as ordner:
+            pfad = kern.speichere_schluessel(os.path.join(ordner, "k.json"), eintraege)
+            geladen, _ = kern.lade_schluessel(pfad)
+        nach = {e.platzhalter: e.umschreibung for e in geladen}
+        self.assertEqual(nach["[IDEE_1]"], "ohne Blutentnahme einen Stoffwechselwert")
+        self.assertNotIn("[FIRMA_1]", nach)        # Wettbewerber nicht ersetzt -> nicht im Schluessel
+
+    def test_ki_hinweis_nur_mit_idee_erweitert(self):
+        self.assertEqual(kern.ki_hinweis([]), kern.KI_HINWEIS)
+        self.assertIn("[IDEE_1", kern.ki_hinweis(baue_antrag_eintraege()))
+
+    def test_word_und_pdf_mit_idee_hin_und_zurueck(self):
+        """Selbsttest der exe (enthaelt eine Geschaeftsidee, die im PDF ueber
+        einen Zeilenumbruch laeuft) auch hier ausfuehren."""
+        import anonymisierer_selbsttest as st
+        with tempfile.TemporaryDirectory() as ordner:
+            protokoll = []
+            for name, bauen in (("t.docx", st._baue_docx), ("t.pdf", st._baue_pdf)):
+                pfad = os.path.join(ordner, name)
+                bauen(pfad)
+                st._pruefe_datei(pfad, protokoll)
+        self.assertEqual(len(protokoll), 2)
+
+    def test_verteilen_auf_zeilen(self):
+        self.assertEqual(kern._verteile("eins zwei drei vier", [10, 10]), ["eins zwei", "drei vier"])
+        self.assertEqual(kern._verteile("eins zwei", [1, 30]), ["", "eins zwei"])
+        self.assertEqual(kern._verteile("eins zwei", [1, 30], erstes_noetig=True), ["eins", "zwei"])
+        self.assertEqual(kern._verteile("eins zwei", [30, 1], letztes_noetig=True), ["eins", "zwei"])
+        # PDF-Zeilen: Umschreibung wird ueber die Zeilen verteilt, nicht an eine gehaengt
+        segmente = ["Unser Pflaster misst mit Mikronadeln aus", "Chitosan den Laktatwert im Schweiß und sendet"]
+        r = kern.baue_anonymisierer(kern.vergib_platzhalter(
+            [kern.Eintrag(IDEE_STELLEN[0][0], "IDEE", umschreibung="ohne Blutentnahme einen Stoffwechselwert")]))
+        neue, _ = kern.ersetze_in_segmenten(segmente, [" "], r, ersatz_ans_ende=True)
+        self.assertTrue(neue[0].startswith("Unser Pflaster misst [IDEE_1:"), neue)
+        self.assertTrue(neue[1].endswith("Stoffwechselwert] und sendet"), neue)
+        self.assertEqual(" ".join(neue), "Unser Pflaster misst [IDEE_1: ohne Blutentnahme einen "
+                                         "Stoffwechselwert] und sendet")
+
+
 def baue_test_docx(pfad):
     import docx
     from docx.shared import Inches
@@ -641,6 +785,53 @@ class LlmTests(unittest.TestCase):
         self.assertEqual([e.text for e in eintraege], ["Dr. Jonas Petersen"])   # aus abgeschnittenem JSON gerettet
         self.assertEqual([nr for nr, _ in fehler], [1] + list(range(3, n_erwartet + 1)))
         self.assertEqual(fortschritt[-1], (n_erwartet, n_erwartet))
+
+    def test_wettbewerber_nur_bei_antraegen_behalten(self):
+        antwort = json.dumps({"treffer": [
+            {"text": "Dr. Jonas Petersen", "typ": "PERSON"},
+            {"text": "Pulsar Wearables AG", "typ": "WETTBEWERBER"}]})
+        _LmStudioAttrappe.anfragen.clear()
+        _LmStudioAttrappe.antworten[:] = [antwort, antwort]
+        mit, _, _ = llm.finde_namen_mit_llm(ANTRAG, self.url, "", list(kern.TYPEN), wettbewerber_behalten=True)
+        ohne, _, _ = llm.finde_namen_mit_llm(ANTRAG, self.url, "", list(kern.TYPEN))
+        self.assertEqual({(e.text, e.typ, e.aktiv, e.quelle) for e in mit},
+                         {("Dr. Jonas Petersen", "PERSON", True, "ki"),
+                          ("Pulsar Wearables AG", "FIRMA", False, "wettbewerber")})
+        self.assertEqual([e.text for e in ohne], ["Dr. Jonas Petersen"])
+        prompt_mit, prompt_ohne = (a["messages"][0]["content"] for a in _LmStudioAttrappe.anfragen)
+        self.assertIn("- WETTBEWERBER:", prompt_mit)
+        self.assertNotIn("WETTBEWERBER", prompt_ohne)
+
+    def test_idee_stellen_werden_geprueft(self):
+        _LmStudioAttrappe.anfragen.clear()
+        _LmStudioAttrappe.antworten[:] = ["""```json
+{"stellen": [
+  {"text": "mit Mikronadeln aus Chitosan den Laktatwert im Schweiß", "umschreibung": "ohne Blutentnahme [einen] Stoffwechselwert"},
+  {"text": "mit Mikronadeln aus Chitosan den Laktatwert misst", "umschreibung": "umformuliert"},
+  {"text": "Mikronadeln aus Chitosan", "umschreibung": "Mikronadeln aus Chitosan"},
+  {"text": "App", "umschreibung": "Software"}
+]}
+```"""]
+        eintraege, fehler, n, verworfen = llm.finde_idee_mit_llm(ANTRAG, self.url, "", "streng")
+        self.assertEqual((n, fehler, verworfen), (1, [], 1))
+        self.assertEqual([(e.text, e.typ, e.umschreibung) for e in eintraege],
+                         [("mit Mikronadeln aus Chitosan den Laktatwert im Schweiß", "IDEE",
+                           "ohne Blutentnahme einen Stoffwechselwert"),
+                          ("Mikronadeln aus Chitosan", "IDEE", ""),   # Umschreibung = Original -> leer
+                          ("App", "IDEE", "Software")])
+        prompt = _LmStudioAttrappe.anfragen[0]["messages"][0]["content"]
+        self.assertIn("konkrete Beschreibungen des eigenen Produkts", prompt)   # Stufe "streng"
+        self.assertIn("Unser Pflaster", prompt)
+
+    def test_idee_schutzstufen_bauen_aufeinander_auf(self):
+        v, a, st = (llm.IDEE_STUFEN[k][0] for k in ("vorsichtig", "ausgewogen", "streng"))
+        self.assertTrue(a.startswith(v) and st.startswith(a) and len(v) < len(a) < len(st))
+        self.assertEqual(llm.IDEE_STANDARD_STUFE, "ausgewogen")
+
+    def test_idee_abschnitt_fehlgeschlagen(self):
+        _LmStudioAttrappe.antworten[:] = ["kein json"]
+        eintraege, fehler, n, verworfen = llm.finde_idee_mit_llm(ANTRAG, self.url, "")
+        self.assertEqual((eintraege, [nr for nr, _ in fehler], n), ([], [1], 1))
 
     def test_lokale_adresse(self):
         for url in ("http://localhost:1234/v1/chat/completions", "http://127.0.0.1:1234/v1",

@@ -7,6 +7,14 @@ Wozu?
   durch Platzhalter wie [PERSON_1] ersetzt. Die Antwort der KI wird danach
   auf diesem Rechner zurückübersetzt. Alles läuft lokal.
 
+  Bei Anträgen (EXIST, Gründungsstipendium) schützt das Häkchen
+  "Geschäftsidee" zusätzlich den Kern der Idee: Beschreibungen der Lösung
+  werden durch eine allgemeine Beschreibung ersetzt, z. B.
+  [IDEE_1: tragbares Messgerät für Sportler]. Markt, Zielgruppe,
+  Wettbewerber und Geschäftsmodell bleiben lesbar. Wie streng, wählen Sie
+  unter "Schutz der Geschäftsidee". Die Beschreibungen in der Liste bitte
+  lesen, sie gehen an die KI im Internet.
+
 Einmalig einrichten
   1. LM Studio installieren (kostenlos): https://lmstudio.ai
      und einmal starten. Mehr ist dort nicht zu tun.
