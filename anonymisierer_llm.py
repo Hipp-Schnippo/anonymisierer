@@ -310,7 +310,7 @@ def finde_namen_mit_llm(text, url, model, typen, melde=None, abbruch=None, timeo
 
     abschnitte = teile_in_abschnitte(text)
     text_norm = schluessel_fuer(text)
-    eintraege, gesehen, fehlgeschlagen = [], set(), []
+    eintraege, gesehen, fehlgeschlagen = [], {}, []
 
     lm_studio.pruefe_adresse(url)  # nie Dokumenttext an fremde Adressen
     for nr, abschnitt in enumerate(abschnitte, start=1):
@@ -339,13 +339,21 @@ def finde_namen_mit_llm(text, url, model, typen, melde=None, abbruch=None, timeo
                     continue
                 typ = "FIRMA"
             k = schluessel_fuer(begriff)
-            if typ not in gewuenscht or len(begriff) < 2 or k in gesehen:
+            if typ not in gewuenscht or len(begriff) < 2:
+                continue
+            if k in gesehen:
+                # Einmal als Wettbewerber, anderswo als eigene Firma/eigenes
+                # Produkt gemeldet (z.B. das eigene Start-up in einer
+                # Vergleichstabelle): im Zweifel ersetzen.
+                alt = eintraege[gesehen[k]]
+                if alt.quelle == "wettbewerber" and not wettbewerber:
+                    eintraege[gesehen[k]] = Eintrag(begriff, typ, quelle="ki")
                 continue
             if k in STOPPWOERTER or not any(z.isalpha() for z in begriff):
                 continue
             if k not in text_norm:      # steht so nicht im Dokument -> erfunden/umformuliert
                 continue
-            gesehen.add(k)
+            gesehen[k] = len(eintraege)
             if wettbewerber:
                 eintraege.append(Eintrag(begriff, typ, quelle="wettbewerber", aktiv=False))
             else:

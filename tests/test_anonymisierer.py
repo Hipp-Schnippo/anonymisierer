@@ -380,6 +380,216 @@ class GeschaeftsideeTests(unittest.TestCase):
                                          "Stoffwechselwert] und sendet")
 
 
+# ------------------------------------------------------------
+# Antraege: weitere Angaben, die ein Team erkennbar machen (Version 1.2)
+# ------------------------------------------------------------
+
+class AntragsRegelTests(unittest.TestCase):
+
+    TEXT = ("Website: pulsewear.de, Profil linkedin.com/in/max-muster, Mail max@pulse.example. "
+            "Siehe doi:10.1234/abc.2020.15 und ORCID 0000-0002-1825-0097. Vorprojekt mit "
+            "Förderkennzeichen: 16KIS1234, EXIST-FKZ 03EGSSH042. Max Muster, geb. 12.03.1995 in "
+            "Kiel; Date of birth: March 3, 1994. Abgabe am 12.03.2027. z.B. Node.js, usw. "
+            "Das kostet 9,90 EUR.")
+
+    def treffer(self, typen=None):
+        typen = typen or [t for _, ts, an in kern.KATEGORIEN if an for t in ts]
+        return {(e.typ, e.text) for e in kern.finde_regel_treffer(self.TEXT, typen) if e.aktiv}
+
+    def test_neue_regeln(self):
+        gefunden = self.treffer()
+        for erwartet in [("WEB", "pulsewear.de"), ("WEB", "linkedin.com/in/max-muster"),
+                         ("WEB", "doi:10.1234/abc.2020.15"), ("REGISTER", "0000-0002-1825-0097"),
+                         ("AKTENZEICHEN", "16KIS1234"), ("AKTENZEICHEN", "03EGSSH042"),
+                         ("DATUM", "12.03.1995"), ("DATUM", "March 3, 1994"),
+                         ("EMAIL", "max@pulse.example")]:
+            self.assertIn(erwartet, gefunden)
+
+    def test_keine_fehlalarme(self):
+        texte = {t for _, t in self.treffer()}
+        for harmlos in ("z.B", "Node.js", "12.03.2027", "pulse.example", "9,90 EUR"):
+            self.assertNotIn(harmlos, texte)   # Fristen/Betraege nur mit eigenem Haekchen
+
+    def test_geburtsdatum_haengt_an_personen(self):
+        ohne_personen = self.treffer([t for _, ts, an in kern.KATEGORIEN if an for t in ts if t != "PERSON"])
+        self.assertNotIn(("DATUM", "12.03.1995"), ohne_personen)
+
+
+class IdeeNachbesserungTests(unittest.TestCase):
+
+    def test_ueberlappende_stellen_werden_verbunden(self):
+        text = "Unser Pflaster misst mit Mikronadeln aus Chitosan den Laktatwert im Schweiß von Sportlern."
+        eintraege = [kern.Eintrag("mit Mikronadeln aus Chitosan", "IDEE", umschreibung="mit neuen Elementen"),
+                     kern.Eintrag("Chitosan den Laktatwert im Schweiß", "IDEE", umschreibung="einen Messwert")]
+        eintraege = kern.verbinde_ueberlappende_ideen(eintraege, text)
+        self.assertEqual(eintraege[-1].text, "mit Mikronadeln aus Chitosan den Laktatwert im Schweiß")
+        self.assertEqual(eintraege[-1].umschreibung, "mit neuen Elementen, einen Messwert")
+        kern.zaehle_vorkommen(eintraege, text)
+        kern.vergib_platzhalter([e for e in eintraege if e.anzahl], text=text)
+        anonym = kern.baue_anonymisierer(eintraege).auf_text(text)
+        self.assertNotIn("Laktat", anonym)
+        self.assertNotIn("Chitosan", anonym)
+        self.assertEqual(kern.baue_rueckuebersetzer(eintraege).auf_text(anonym), text)
+
+    def test_ohne_ueberlappung_nichts_neues(self):
+        eintraege = baue_antrag_eintraege()
+        self.assertEqual(len(kern.verbinde_ueberlappende_ideen(list(eintraege), ANTRAG)), len(eintraege))
+
+    def test_stehengebliebene_fachwoerter_werden_gemeldet(self):
+        text = ANTRAG + "Die Chitosan-Schicht ist patentiert. Unsere Kunden lieben das Produkt."
+        eintraege = [kern.Eintrag(IDEE_STELLEN[0][0], "IDEE", umschreibung=IDEE_STELLEN[0][1])]
+        kern.vergib_platzhalter(eintraege, text=text)
+        anonym = kern.baue_anonymisierer(eintraege).auf_text(text)
+        woerter = [w for w, _ in kern.finde_idee_reste(anonym, eintraege)]
+        self.assertIn("Chitosan", woerter)        # steht noch in "Chitosan-Schicht" und am Ende
+        self.assertIn("Mikronadeln", woerter)     # "Die Mikronadeln aus Chitosan loesen sich ..."
+        self.assertNotIn("Laktatwert", woerter)   # nur in der ersetzten Stelle
+        self.assertEqual(kern.finde_idee_reste(anonym, []), [])
+
+
+def baue_docx_mit_objekten(pfad):
+    """Word-Datei mit eingebettetem Excel-Objekt und einem Diagramm, dessen
+    Daten in einer eingebetteten Excel-Datei stehen."""
+    w = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"'
+    r = 'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"'
+    dok = (f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document {w} {r} '
+           'xmlns:o="urn:schemas-microsoft-com:office:office" '
+           'xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" '
+           'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" '
+           'xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart"><w:body>'
+           '<w:p><w:r><w:t>Finanzplan der Nordlicht Sensorik GmbH</w:t></w:r></w:p>'
+           '<w:p><w:r><w:object><o:OLEObject ProgID="Excel.Sheet.12" r:id="rId5"/></w:object></w:r></w:p>'
+           '<w:p><w:r><w:drawing><wp:inline><a:graphic><a:graphicData><c:chart r:id="rId6"/>'
+           '</a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p></w:body></w:document>')
+    rels = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships '
+            'xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+            '<Relationship Id="rId5" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/oleObject" '
+            'Target="embeddings/Microsoft_Excel_Worksheet.xlsx"/>'
+            '<Relationship Id="rId6" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart" '
+            'Target="charts/chart1.xml"/></Relationships>')
+    chart = (f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><c:chartSpace {r} '
+             'xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart"><c:chart><c:plotArea>'
+             '<c:barChart><c:ser><c:tx><c:v>Umsatz Nordlicht Sensorik GmbH</c:v></c:tx></c:ser></c:barChart>'
+             '</c:plotArea></c:chart><c:externalData r:id="rId1"/></c:chartSpace>')
+    chart_rels = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships '
+                  'xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+                  '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/package" '
+                  'Target="../embeddings/Microsoft_Excel_Worksheet1.xlsx"/></Relationships>')
+    import anonymisierer_selbsttest as st
+    with zipfile.ZipFile(pfad, "w") as z:
+        z.writestr("[Content_Types].xml", st._DOCX_TYPES)
+        z.writestr("_rels/.rels", st._DOCX_RELS)
+        z.writestr("word/document.xml", dok)
+        z.writestr("word/_rels/document.xml.rels", rels)
+        z.writestr("word/charts/chart1.xml", chart)
+        z.writestr("word/charts/_rels/chart1.xml.rels", chart_rels)
+        z.writestr("word/embeddings/Microsoft_Excel_Worksheet.xlsx", b"Nordlicht Sensorik GmbH (Objekt)")
+        z.writestr("word/embeddings/Microsoft_Excel_Worksheet1.xlsx", b"Nordlicht Sensorik GmbH (Diagramm)")
+
+
+class EingebetteteDateienTests(unittest.TestCase):
+
+    def test_word_objekte_und_diagrammdaten_werden_entfernt(self):
+        with tempfile.TemporaryDirectory() as ordner:
+            pfad = os.path.join(ordner, "plan.docx")
+            baue_docx_mit_objekten(pfad)
+            dok = oeffne_dokument(pfad)
+            e = [kern.Eintrag("Nordlicht Sensorik GmbH", "FIRMA")]
+            kern.vergib_platzhalter(e)
+            ziel = os.path.join(ordner, "plan_anonym.docx")
+            # auch wenn "Bilder entfernen" aus ist
+            statistik = dok.schreibe(ziel, kern.baue_anonymisierer(e), bilder_entfernen=False)
+            self.assertEqual(statistik["objekte_entfernt"], 2)
+            with zipfile.ZipFile(ziel) as z:
+                namen = z.namelist()
+                self.assertFalse([n for n in namen if "embeddings" in n])
+                self.assertIn("word/charts/chart1.xml", namen)          # Diagramm bleibt
+                for n in namen:
+                    self.assertNotIn(b"Nordlicht", z.read(n), n)
+                self.assertNotIn(b"oleObject", z.read("word/_rels/document.xml.rels"))
+
+
+class ExcelTests(unittest.TestCase):
+
+    def setUp(self):
+        import importlib.util
+        if importlib.util.find_spec("openpyxl") is None:   # nur zum Bauen der Testdatei
+            self.skipTest("openpyxl nicht installiert")
+        self.ordner = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.ordner, True)
+
+    def baue(self):
+        from openpyxl import Workbook
+        from openpyxl.chart import BarChart, Reference
+        from openpyxl.comments import Comment
+        wb = Workbook()
+        ws = wb.active
+        ws.title = "Nordlicht Sensorik"
+        ws["A1"] = "Finanzplan der Nordlicht Sensorik GmbH"
+        ws["A2"] = "Verantwortlich: Dr. Jonas Petersen"
+        ws["A2"].comment = Comment("Bitte prüfen", "Jonas Petersen")
+        ws["A3"], ws["B3"], ws["C3"] = "Umsatz", 120000, 250000
+        ws["A4"], ws["B4"], ws["C4"] = "Kosten", 80000, 90000
+        ws["A5"], ws["B5"], ws["C5"] = "Gewinn", "=B3-B4", "='Nordlicht Sensorik'!C3-C4"
+        ws["A6"] = "Material: Mikronadeln aus Chitosan"
+        ws2 = wb.create_sheet("Annahmen")
+        ws2["A1"] = "Wettbewerber: Pulsar Wearables AG"
+        ws2["A2"] = '=CONCATENATE("Team ","Dr. Jonas Petersen")'
+        diagramm = BarChart()
+        diagramm.title = "Umsatz Nordlicht Sensorik GmbH"
+        diagramm.add_data(Reference(ws, min_col=2, min_row=3, max_col=3, max_row=3), from_rows=True)
+        ws.add_chart(diagramm, "E2")
+        wb.properties.creator = "Jonas Petersen"
+        pfad = os.path.join(self.ordner, "plan.xlsx")
+        wb.save(pfad)
+        return pfad
+
+    def test_excel_hin_und_zurueck(self):
+        from openpyxl import load_workbook
+        pfad = self.baue()
+        dok = oeffne_dokument(pfad)
+        for erwartet in ("Finanzplan der Nordlicht Sensorik GmbH", "Wettbewerber: Pulsar Wearables AG",
+                         "Umsatz Nordlicht Sensorik GmbH", "Nordlicht Sensorik"):
+            self.assertIn(erwartet, dok.text)
+        e = [kern.Eintrag("Nordlicht Sensorik GmbH", "FIRMA"), kern.Eintrag("Nordlicht Sensorik", "FIRMA"),
+             kern.Eintrag("Dr. Jonas Petersen", "PERSON"), kern.Eintrag("Jonas Petersen", "PERSON"),
+             kern.Eintrag("Pulsar Wearables AG", "FIRMA", quelle="wettbewerber", aktiv=False),
+             kern.Eintrag("Mikronadeln aus Chitosan", "IDEE", umschreibung="neuartige Messelemente")]
+        kern.zaehle_vorkommen(e, dok.text)
+        kern.vergib_platzhalter(e, text=dok.text)
+        anonym = os.path.join(self.ordner, "plan_anonym.xlsx")
+        dok.schreibe(anonym, kern.baue_anonymisierer(e))
+
+        with zipfile.ZipFile(anonym) as z:
+            for n in z.namelist():
+                for wort in (b"Petersen", b"Nordlicht", b"Chitosan"):
+                    self.assertNotIn(wort, z.read(n), f"{wort!r} in {n}")
+        text = lies_text(anonym)
+        self.assertIn("Material: [IDEE_1: neuartige Messelemente]", text)
+        self.assertIn("Pulsar Wearables AG", text)
+        mappe = load_workbook(anonym)
+        # Blattname ohne eckige Klammern, Formeln zeigen weiter auf das Blatt
+        self.assertEqual(mappe.sheetnames, ["FIRMA_1B", "Annahmen"])
+        self.assertEqual(mappe["FIRMA_1B"]["C5"].value, "='FIRMA_1B'!C3-C4")
+        self.assertEqual(mappe["FIRMA_1B"]["B3"].value, 120000)          # Zahlen unveraendert
+        self.assertEqual(mappe["Annahmen"]["A2"].value, '=CONCATENATE("Team ","PERSON_1")')
+
+        zurueck = os.path.join(self.ordner, "plan_original.xlsx")
+        r = kern.baue_rueckuebersetzer(e)
+        oeffne_dokument(anonym).schreibe(zurueck, r, bereinigen=False)
+        self.assertEqual(r.unbekannt, {})
+        self.assertEqual(lies_text(zurueck), dok.text)
+        mappe = load_workbook(zurueck)
+        self.assertEqual(mappe.sheetnames, ["Nordlicht Sensorik", "Annahmen"])
+        self.assertEqual(mappe["Nordlicht Sensorik"]["C5"].value, "='Nordlicht Sensorik'!C3-C4")
+
+    def test_alte_excel_dateien_mit_klarer_meldung(self):
+        for endung in (".xls", ".xlsm"):
+            with self.assertRaises(ValueError) as fehler:
+                oeffne_dokument(os.path.join(self.ordner, "plan" + endung))
+            self.assertIn(".xlsx", str(fehler.exception))
+
+
 def baue_test_docx(pfad):
     import docx
     from docx.shared import Inches
@@ -822,6 +1032,15 @@ class LlmTests(unittest.TestCase):
         prompt = _LmStudioAttrappe.anfragen[0]["messages"][0]["content"]
         self.assertIn("konkrete Beschreibungen des eigenen Produkts", prompt)   # Stufe "streng"
         self.assertIn("Unser Pflaster", prompt)
+
+    def test_wettbewerber_der_auch_eigene_firma_ist_wird_ersetzt(self):
+        antwort = json.dumps({"treffer": [
+            {"text": "Pulsar Wearables AG", "typ": "WETTBEWERBER"},
+            {"text": "Pulsar Wearables AG", "typ": "FIRMA"}]})
+        _LmStudioAttrappe.antworten[:] = [antwort]
+        eintraege, _, _ = llm.finde_namen_mit_llm(ANTRAG, self.url, "", list(kern.TYPEN),
+                                                  wettbewerber_behalten=True)
+        self.assertEqual([(e.text, e.aktiv, e.quelle) for e in eintraege], [("Pulsar Wearables AG", True, "ki")])
 
     def test_idee_schutzstufen_bauen_aufeinander_auf(self):
         v, a, st = (llm.IDEE_STUFEN[k][0] for k in ("vorsichtig", "ausgewogen", "streng"))

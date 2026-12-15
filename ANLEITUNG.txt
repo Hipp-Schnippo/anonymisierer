@@ -2,7 +2,7 @@ DOKUMENT-ANONYMISIERER - KURZANLEITUNG
 ======================================
 
 Wozu?
-  Dokumente (PDF, Word) so vorbereiten, dass sie in eine KI im Internet
+  Dokumente (PDF, Word, Excel) so vorbereiten, dass sie in eine KI im Internet
   gegeben werden können: Namen, Firmen, Adressen, Kontaktdaten usw. werden
   durch Platzhalter wie [PERSON_1] ersetzt. Die Antwort der KI wird danach
   auf diesem Rechner zurückübersetzt. Alles läuft lokal.

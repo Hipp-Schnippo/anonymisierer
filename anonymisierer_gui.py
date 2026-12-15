@@ -88,7 +88,7 @@ SEITENLEISTE_TEXT = "#FFFFFF"
 SEITENLEISTE_HINWEIS = "#D0D0D0"
 
 # Versionsnummer: steht im Namen der zip am Release (exe-bauen.yml liest sie hier aus).
-VERSION = "1.1"
+VERSION = "1.2"
 
 SCHRIFT = 14          # Grundgroesse; ueber "Schrift groesser/kleiner" skalierbar
 SCHRIFT_KLEIN = 13
@@ -175,7 +175,7 @@ def oeffne_im_dateimanager(pfad):
 HILFE_TEXT = """\
 WOZU DIENT DIESES PROGRAMM?
 
-Sie möchten ein Dokument (Antrag, Vertrag, Brief, Bericht …) von einer KI im Internet \
+Sie möchten ein Dokument (Antrag, Finanzplan, Vertrag, Brief …) von einer KI im Internet \
 prüfen oder zusammenfassen lassen. Das Dokument enthält aber Namen, Firmen und Adressen, \
 die nicht nach außen dürfen.
 
@@ -190,9 +190,10 @@ echten Angaben wieder in die Antwort der KI ein.
 
 SO GEHT ES
 
-1. Reiter „Anonymisieren“: Dokument auswählen (PDF oder Word).
+1. Reiter „Anonymisieren“: Dokument auswählen (PDF, Word oder Excel).
 2. „Dokument prüfen“ anklicken. Das Programm sucht nach Namen und anderen Angaben. \
-Das kann einige Minuten dauern.
+Das kann einige Minuten dauern, bei einem langen Antrag mit Häkchen „Geschäftsidee“ \
+deutlich länger (die lokale KI liest ihn dann zweimal).
 3. Die Liste durchsehen. Häkchen entfernen, wenn etwas stehen bleiben soll. \
 Fehlt etwas? Unten eintragen und „Hinzufügen“ anklicken.
 4. „Anonymisierte Datei erstellen“ anklicken. Die neue Datei liegt neben dem \
@@ -222,7 +223,13 @@ wird immer entfernt.
 • In PDF-Dateien wird die Schrift durch eine Standardschrift ersetzt. \
 Der Aufbau der Seiten bleibt erhalten.
 
-• Alte Word-Dateien (.doc) bitte zuerst in Word als .docx speichern.
+• Alte Word-Dateien (.doc) bitte zuerst in Word als .docx speichern, alte \
+Excel-Dateien (.xls) als .xlsx.
+
+• Mehrere Dateien zu einem Antrag (Vorhabenbeschreibung, Lebensläufe, \
+Finanzplan): bei der zweiten und jeder weiteren Datei unter „Gehört das \
+Dokument zu einem früheren?“ die erste auswählen. Dann haben gleiche Namen \
+in allen Dateien den gleichen Platzhalter.
 
 
 GESCHÄFTSIDEE IN ANTRÄGEN SCHÜTZEN
@@ -1097,6 +1104,7 @@ class _AnonymisiererOberflaeche:
 
             eintraege = kern.fuehre_zusammen(regel, ki)
             eintraege = kern.leite_schreibweisen_ab(eintraege, text)
+            eintraege = kern.verbinde_ueberlappende_ideen(eintraege, text)
             kern.zaehle_vorkommen(eintraege, text)
             # Was vollstaendig in einer laengeren Schreibweise aufgeht, muss
             # nicht eigens in der Liste stehen.
@@ -1245,6 +1253,20 @@ class _AnonymisiererOberflaeche:
             # Aehnliche Schreibweisen (OCR) als eigener Hinweis, Issue #130
             aehnlich = kern.finde_aehnliche(fertig_text, eintraege)
             alle_hinweise = list(hinweise)
+            # Geschaeftsidee: Fachwoerter aus ersetzten Stellen, die anderswo
+            # noch stehen, und Abbildungen, die die Loesung zeigen koennen
+            reste_idee = kern.finde_idee_reste(fertig_text, eintraege)
+            if reste_idee:
+                woerter = ", ".join(f"„{w}“" for w, _ in reste_idee)
+                alle_hinweise.insert(0, f"Diese Wörter aus den ersetzten Stellen der Geschäftsidee stehen noch "
+                                        f"an anderer Stelle im Text: {woerter}. Falls eines davon die Lösung "
+                                        f"verrät, es als „Geschäftsidee (Kern)“ zur Liste hinzufügen und neu "
+                                        f"erstellen.")
+            mit_idee = any(e.aktiv and e.typ == "IDEE" for e in eintraege)
+            if mit_idee and not bilder_weg and dokument.bilder:
+                alle_hinweise.append("Die Abbildungen sind noch in der Datei. Skizzen, Fotos des Prototyps "
+                                     "oder Diagramme können die Geschäftsidee zeigen. Im Zweifel mit Häkchen "
+                                     "„Bilder entfernen“ neu erstellen.")
             if aehnlich:
                 woerter = ", ".join(f"„{w}“ (wie „{b}“)" for w, b, _ in aehnlich[:8])
                 alle_hinweise.insert(0, f"Ähnliche Schreibweise eines ersetzten Begriffs gefunden, "
@@ -1273,6 +1295,10 @@ class _AnonymisiererOberflaeche:
         elif dokument.bilder and not bilder_weg:
             zeilen.append(f"⚠  Die Datei enthält {dokument.bilder} Bild(er), z. B. Logos oder Unterschriften. "
                           f"Sie wurden nicht entfernt.")
+        if statistik.get("objekte_entfernt"):
+            zeilen.append(f"{statistik['objekte_entfernt']} eingebettete(s) Objekt(e) entfernt (z. B. eine "
+                          f"Excel-Tabelle als Objekt oder die Daten hinter einem Diagramm). Ihr Inhalt lässt "
+                          f"sich nicht prüfen. Diagramme bleiben sichtbar.")
         if statistik.get("zeichen_nicht_darstellbar"):
             zeilen.append(f"⚠  {statistik['zeichen_nicht_darstellbar']} Sonderzeichen konnten im PDF nicht "
                           f"dargestellt werden und stehen als „?“.")
