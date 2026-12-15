@@ -25,6 +25,18 @@ dem Dokument-Anonymisierer pseudonymisiert wurde. Er enthält Platzhalter:
   Zielgruppe, Problem, Geschäftsmodell, Preise, Marktzahlen und Namen von
   Wettbewerbern.
 
+- `[IDEE_1B]` ist ein Teil von `[IDEE_1]` (gleiche verborgene Idee,
+  andere Textstelle). `[PERSON_1B]` ist eine andere Schreibweise von
+  `[PERSON_1]` (z. B. nur Nachname): dieselbe Person.
+- Weitere Platzhalter z. B. für Webadressen, DOI, ORCID,
+  Förderkennzeichen, Geburtsdaten. Fehlt deshalb etwas (Alter, Abschlussjahr),
+  als „unklar wegen Anonymisierung“ werten, nicht als Lücke des Antrags.
+- **Excel-Finanzpläne:** In Blattnamen und Formeln stehen Platzhalter ohne
+  eckige Klammern und ohne Umschreibung (`FIRMA_1`, `'FIRMA_1B'!C3`), weil
+  Excel dort keine `[ ]` erlaubt. Zahlen sind unverändert und voll prüfbar.
+- Ein vorangestellter „Hinweis für die KI“ des Anonymisierers erklärt die
+  Platzhalter; er ist kein Teil des Antrags.
+
 Regeln für Platzhalter:
 
 1. **Nie raten oder rekonstruieren**, was hinter einem Platzhalter steht.
