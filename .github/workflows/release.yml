@@ -1,18 +1,61 @@
-# Release für die Kolleginnen: auf GitHub ein Release veröffentlichen
-# (Releases -> Draft a new release -> Tag z.B. v1.0 -> Publish). Dieser
-# Ablauf baut dann die exe, prüft sie mit dem Selbsttest und hängt
-# Anonymisierer-<Version>.zip an das Release an.
+# Release für die Kolleginnen. Zwei Wege:
+#   1. Automatisch: Bei jedem Push auf main wird die VERSION aus
+#      anonymisierer_gui.py gelesen. Gibt es noch kein Release v<VERSION>,
+#      wird die exe gebaut, mit dem Selbsttest geprüft und als
+#      Release v<VERSION> mit Anonymisierer-<VERSION>.zip veröffentlicht.
+#      Neue exe also: VERSION erhöhen und auf main pushen.
+#   2. Von Hand: auf GitHub ein Release veröffentlichen
+#      (Releases -> Draft a new release -> Tag z.B. v1.0 -> Publish).
 name: Release
 
 on:
   release:
     types: [published]
+  push:
+    branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: write
 
+concurrency:
+  group: release
+  cancel-in-progress: false
+
 jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.v.outputs.tag }}
+      bauen: ${{ steps.v.outputs.bauen }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EREIGNIS: ${{ github.event_name }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          if [ "$EREIGNIS" = "release" ]; then
+            echo "tag=$RELEASE_TAG" >> "$GITHUB_OUTPUT"
+            echo "bauen=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          version=$(sed -n 's/^VERSION = "\(.*\)"/\1/p' anonymisierer_gui.py | head -1)
+          if [ -z "$version" ]; then echo "VERSION nicht gefunden"; exit 1; fi
+          tag="v$version"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release $tag gibt es schon, nichts zu tun. Für eine neue exe VERSION erhöhen."
+            echo "bauen=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "Neues Release $tag wird gebaut."
+            echo "bauen=true" >> "$GITHUB_OUTPUT"
+          fi
+
   exe:
+    needs: version
+    if: needs.version.outputs.bauen == 'true'
     uses: ./.github/workflows/exe-bauen.yml
     with:
-      release_tag: ${{ github.event.release.tag_name }}
+      release_tag: ${{ needs.version.outputs.tag }}

@@ -20,3 +20,6 @@ Entscheidungen: `docs/technik.md`. Herkunft: `AHansenCAU/maggy`.
   binden. `pyflakes` muss sauber bleiben.
 - Unter Linux nicht Prüfbares (echtes LM Studio, `Einrichten.bat`,
   Bedienung der exe) im Commit als „ungetestet: …“ markieren.
+- **Neue exe für Henrik:** `VERSION` in `anonymisierer_gui.py` erhöhen und auf
+  `main` pushen. `release.yml` baut dann die exe und veröffentlicht sie als
+  Release `v<VERSION>` (Download unter Releases).
