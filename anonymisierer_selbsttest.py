@@ -64,6 +64,47 @@ def _baue_docx(pfad):
         z.writestr("word/document.xml", dok)
 
 
+_XLSX_TYPES = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+               '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+               '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+               '<Default Extension="xml" ContentType="application/xml"/>'
+               '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-'
+               'officedocument.spreadsheetml.sheet.main+xml"/>'
+               '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-'
+               'officedocument.spreadsheetml.worksheet+xml"/></Types>')
+_XLSX_RELS = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+              '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+              '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/'
+              'relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>')
+_XLSX_WB_RELS = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+                 '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+                 '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/'
+                 'relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>')
+
+
+def _baue_xlsx(pfad):
+    """Minimale Excel-Datei (Finanzplan) ohne Zusatzpaket: Text als
+    Inline-Text in den Zellen, eine Zahl, eine Formel mit Blattnamen."""
+    from xml.sax.saxutils import escape
+    zellen = "".join(f'<row r="{i}"><c r="A{i}" t="inlineStr"><is><t xml:space="preserve">{escape(t)}</t></is></c>'
+                     f'<c r="B{i}"><v>{1000 * i}</v></c></row>'
+                     for i, t in enumerate(TEXT.split(". "), start=1))
+    blatt = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+             '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+             f'<sheetData>{zellen}<row r="20"><c r="B20"><f>SUM(\'Nordlicht Sensorik GmbH\'!B1:B9)</f></c></row>'
+             '</sheetData></worksheet>')
+    mappe = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+             '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" '
+             'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+             '<sheets><sheet name="Nordlicht Sensorik GmbH" sheetId="1" r:id="rId1"/></sheets></workbook>')
+    with zipfile.ZipFile(pfad, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("[Content_Types].xml", _XLSX_TYPES)
+        z.writestr("_rels/.rels", _XLSX_RELS)
+        z.writestr("xl/workbook.xml", mappe)
+        z.writestr("xl/_rels/workbook.xml.rels", _XLSX_WB_RELS)
+        z.writestr("xl/worksheets/sheet1.xml", blatt)
+
+
 def _baue_pdf(pfad):
     import anonymisierer_pdf
     pymupdf = anonymisierer_pdf.pymupdf
@@ -137,7 +178,7 @@ def selbsttest(ausgabe_ordner):
     protokoll, fehler = ["Selbsttest Dokument-Anonymisierer", ""], False
     ordner = tempfile.mkdtemp(prefix="anonymisierer_test_")
     try:
-        for name, bauen in (("test.docx", _baue_docx), ("test.pdf", _baue_pdf)):
+        for name, bauen in (("test.docx", _baue_docx), ("test.pdf", _baue_pdf), ("test.xlsx", _baue_xlsx)):
             try:
                 pfad = os.path.join(ordner, name)
                 bauen(pfad)

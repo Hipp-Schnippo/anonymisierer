@@ -183,6 +183,28 @@ def _entferne_bilder(wurzel):
     return n
 
 
+C_NS = "http://schemas.openxmlformats.org/drawingml/2006/chart"
+
+
+def _entferne_eingebettetes(wurzel):
+    """Eingebettete Dateien, deren Inhalt das Programm nicht lesen kann:
+    Objekte (eine Excel-Tabelle, ein Word-Dokument als Objekt), eingebettete
+    Fremddokumente (w:altChunk) und die Excel-Datei hinter einem Diagramm.
+    Darin koennen Namen und Zahlen stehen, die nie ersetzt wuerden -- sie
+    werden deshalb auch dann entfernt, wenn "Bilder entfernen" aus ist.
+    Ein Diagramm bleibt sichtbar (Word zeigt die gespeicherten Werte), nur
+    "Daten bearbeiten" geht im anonymisierten Dokument nicht mehr."""
+    n = 0
+    for el in list(wurzel.iter(_w("object"), _w("altChunk"))):
+        if el.getparent() is not None:
+            el.getparent().remove(el)
+            n += 1
+    for el in list(wurzel.iter(f"{{{C_NS}}}externalData")):
+        el.getparent().remove(el)
+        n += 1
+    return n
+
+
 def _neutralisiere_autoren(wurzel):
     """Bearbeiternamen an Kommentaren und nachverfolgten Aenderungen. Die
     stehen nicht im Vertragstext und waeren deshalb in keiner Trefferliste --
@@ -232,7 +254,7 @@ def verarbeite_docx(pfad_ein, pfad_aus, ersetzer, bereinigen=True, bilder_entfer
 
     Gibt ein dict mit Zahlen fuer die Ergebnisanzeige zurueck.
     """
-    statistik = {"bilder_entfernt": 0}
+    statistik = {"bilder_entfernt": 0, "objekte_entfernt": 0}
     with _oeffne(pfad_ein) as archiv:
         namen = archiv.namelist()
         inhalte = {n: archiv.read(n) for n in namen}
@@ -251,6 +273,8 @@ def verarbeite_docx(pfad_ein, pfad_aus, ersetzer, bereinigen=True, bilder_entfer
             if bereinigen and bilder_entfernen:
                 statistik["bilder_entfernt"] += _entferne_bilder(wurzel)
             if bereinigen:
+                statistik["objekte_entfernt"] += _entferne_eingebettetes(wurzel)
+            if bereinigen:
                 _neutralisiere_autoren(wurzel)
             for absatz in wurzel.iter(_w("p")):
                 _ersetze_in_absatz(absatz, ersetzer)
@@ -263,8 +287,9 @@ def verarbeite_docx(pfad_ein, pfad_aus, ersetzer, bereinigen=True, bilder_entfer
     if bereinigen:
         # Vorschaubild der ersten Seite -- ein Bild des Originals mit allen Namen.
         entfernen.update(n for n in namen if n.startswith("docProps/thumbnail"))
-        if bilder_entfernen:
-            entfernen.update(_raeume_beziehungen_auf(baeume, namen))
+        # Nicht mehr benutzte Bilder und eingebettete Dateien aus dem Archiv
+        # nehmen (benutzte bleiben, z.B. Bilder bei "Bilder entfernen" aus).
+        entfernen.update(_raeume_beziehungen_auf(baeume, namen))
         # Verweise auf entfernte Dateien aus der Haupt-Beziehungsdatei nehmen
         haupt = baeume.get("_rels/.rels")
         if haupt is not None:
@@ -307,7 +332,8 @@ def _raeume_beziehungen_auf(baeume, namen):
             if rel.get("TargetMode") == "External":
                 continue
             ziel = posixpath.normpath(posixpath.join(ordner, rel.get("Target", ""))).lstrip("/")
-            ist_medium = re.search(r"/(media|embeddings)/", "/" + ziel) is not None
+            ist_medium = (re.search(r"/(media|embeddings)/", "/" + ziel) is not None
+                          or rel.get("Type", "").endswith("/aFChunk"))
             if not ist_medium:
                 continue
             kandidaten.add(ziel)

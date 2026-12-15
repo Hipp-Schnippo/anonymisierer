@@ -42,6 +42,7 @@ Streng genommen Pseudonymisierung.
 | `anonymisierer_kern.py` | Regel-Erkennung, Platzhaltervergabe, Schlüsseldatei, Ersetzen/Zurückübersetzen, Kontrollprüfung |
 | `anonymisierer_llm.py` | Namenserkennung und Geschäftsidee über LM Studio |
 | `anonymisierer_docx.py` | Word, direkt auf dem XML im ZIP (nicht python-docx) |
+| `anonymisierer_xlsx.py` | Excel (Finanzplan), ebenso direkt auf dem XML |
 | `anonymisierer_pdf.py` | PDF mit PyMuPDF, Texterkennung für Scans |
 | `anonymisierer_dateien.py` | Auswahl nach Dateiart |
 | `anonymisierer_selbsttest.py` | Word, PDF und Scan einmal hin und zurück; läuft im Selbsttest der exe mit |
@@ -144,6 +145,31 @@ Streng genommen Pseudonymisierung.
   - `finde_aehnliche` übergeht IDEE-Stellen (gewöhnliche Wörter, sonst nur
     Fehlalarme).
   - Häkchen standardmäßig an: Henrik nutzt das Werkzeug für Anträge.
+- **Prüfung für Anträge (1.2, 15.12.2026)**, Ergebnis und Änderungen:
+  - Excel (.xlsx) wird unterstützt (Finanz-/Ausgabenpläne). Ersetzt werden
+    Zelltexte (`<si>`, `<is>`), Kommentare, Textfelder/Diagrammtitel
+    (DrawingML `<a:p>`), der Rest über `_ersetze_ueberall`. Blattnamen und
+    alles, was auf sie zeigt (Formeln, benannte Bereiche, Diagramm- und
+    Pivot-Bezüge), bekommen den Platzhalter **ohne** eckige Klammern
+    (`FIRMA_1`), weil Excel dort keine `[ ]` erlaubt; der Rückweg erkennt
+    ihn. Zahlen bleiben unberührt. .xls/.xlsm: Meldung „als .xlsx speichern“.
+  - Word: eingebettete Objekte (`w:object`, `w:altChunk`) und die
+    Excel-Datei hinter Diagrammen (`c:externalData`) werden beim
+    Anonymisieren **immer** entfernt, auch bei „Bilder entfernen“ aus: ihr
+    Inhalt wurde nie gelesen und wäre unersetzt mitgegangen. Diagramme
+    bleiben sichtbar (zwischengespeicherte Werte).
+  - Neue Regeln: Internetadressen ohne `www.` (gängige Endungen), DOI,
+    ORCID, Förderkennzeichen (mit Vorsatz jedes Format, ohne Vorsatz
+    `0[1-3]` + Buchstaben + Ziffern wie bei Bundesförderung),
+    Geburtsdatum (`geb.`, `geboren am`, `date of birth`) – hängt an
+    „Personen“, nicht an „Datumsangaben“ (`REGELN_PERSONENBEZUG`).
+  - Geschäftsidee: teilweise überlappende Stellen werden zu einer
+    verbunden (`verbinde_ueberlappende_ideen`); nach dem Erstellen meldet
+    `finde_idee_reste` Fachwörter aus ersetzten Stellen, die anderswo noch
+    stehen (nur Hinweis); Warnung, wenn Abbildungen bleiben.
+  - Ein Name, den das Modell einmal als Wettbewerber und anderswo als
+    Firma/Produkt meldet, wird ersetzt (eigenes Start-up in einer
+    Vergleichstabelle).
 - **Hausnummer hinter einer ersetzten Adresse** (`[ADRESSE_1] 40`) meldet
   die Kontrollprüfung als „möglich“: Die Straße wurde dann ohne Nummer
   erkannt, oft weil die Texterkennung den Namen verstümmelt hat.
@@ -168,6 +194,17 @@ Streng genommen Pseudonymisierung.
   wird die exe nur auf GitHub gebaut.
 
 ## Offene Punkte
+- PowerPoint (Pitch-Deck) wird nicht unterstützt; Umweg: als PDF speichern.
+- SmartArt in Word (`word/diagrams/`) wird nur über das Auffangnetz
+  ersetzt und nicht gelesen: Namen darin findet nur, wer sie von Hand
+  einträgt.
+- Technische Zeichnungen aus Linien (Vektorgrafik in PDF/Word) bleiben
+  stehen, auch mit „Bilder entfernen“.
+- Dateipfade in Verknüpfungen (z.B. `C:\Users\<Name>\...` in externen
+  Excel-Bezügen) werden nicht eigens bereinigt.
+- Dauer: Mit „Geschäftsidee“ liest das Modell den Antrag zweimal. Für
+  bessere Fundstellen ist ein größeres lokales Modell sinnvoll, wenn der
+  Rechner es schafft (Einstellung links in der Oberfläche).
 - Geschäftsidee: Qualität mit dem kleinen Standardmodell (Gemma 3n E4B) an
   echten Anträgen noch nicht geprüft; lange Stellen gibt es oft nicht
   zeichengenau wieder (werden dann verworfen und gemeldet).

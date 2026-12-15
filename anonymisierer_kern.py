@@ -193,6 +193,15 @@ _STRASSE = (r"(?:stra\u00dfe|strasse|str\.|weg|allee|platz|ring|damm|ufer|gasse|
 REGELN = [
     ("EMAIL", re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+"), 0),
     ("WEB", re.compile(r"(?:https?://|www\.)[^\s<>\"'()\[\]{}]+", re.I), 0),
+    # Internetadresse ohne "www." (in Antraegen ueblich: "Website: pulsewear.de",
+    # "linkedin.com/in/...") -- nur mit gaengiger Endung, damit "z.B." u.ae.
+    # nicht getroffen werden.
+    ("WEB", re.compile(
+        r"(?<![\w@.-])(?:(?=[a-z0-9-]*[a-z])[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+"
+        r"(?:de|com|io|eu|org|net|ai|app|tech|info|biz|co|at|ch|dev|health|bio)"
+        r"(?:/[^\s<>\"'()\[\]{}]*)?(?![\w-])", re.I), 0),
+    # DOI einer eigenen Veroeffentlichung fuehrt direkt zu den Autorinnen
+    ("WEB", re.compile(r"\b(?:doi:\s?)?10\.\d{4,9}/[-._;()/:A-Za-z0-9]+", re.I), 0),
     # Telefon nur mit eindeutigem Anzeichen (Vorsatz "Tel." o.ae. oder
     # internationale Vorwahl) -- sonst wuerden Betraege, Daten und
     # Paragraphennummern faelschlich als Telefonnummer erkannt.
@@ -205,7 +214,15 @@ REGELN = [
     ("REGISTER", re.compile(r"\bHR\s?[AB]\s?\d{2,7}(?:\s?[A-Z]{1,2}\b)?"), 0),
     ("REGISTER", re.compile(r"\bDE\s?\d{9}\b"), 0),
     ("REGISTER", re.compile(r"\b\d{2,3}\s?/\s?\d{3,4}\s?/\s?\d{4,5}\b"), 0),
+    # ORCID (Forscherkennung, haeufig in Lebenslaeufen von EXIST-Teams)
+    ("REGISTER", re.compile(r"\b\d{4}-\d{4}-\d{4}-\d{3}[\dX]\b"), 0),
     ("AKTENZEICHEN", re.compile(r"\bIPR[_\s-]?\d{4}[_\s-]?(?:\d{3,5}|XX)\b", re.I), 0),
+    # Foerderkennzeichen (frueherer Antrag, Vorprojekt): mit Vorsatz jedes
+    # Format, ohne Vorsatz nur das der Bundesfoerderung (03E..., 03...).
+    ("AKTENZEICHEN", re.compile(
+        r"(?:F\u00f6rderkennzeichen|Foerderkennzeichen|F\u00f6rder-Kennzeichen|FKZ|Grant No\.?|Grant number)"
+        r"\s*:?\s*([A-Z0-9][A-Z0-9/.-]{4,18}[A-Z0-9])", re.I), 1),
+    ("AKTENZEICHEN", re.compile(r"\b0[1-3][A-Z]{2,6}\d{1,5}[A-Z]?\b"), 0),
     ("AKTENZEICHEN", re.compile(r"\bPCT/[A-Z]{2}\s?\d{2,4}/\d{5,6}\b"), 0),
     ("AKTENZEICHEN", re.compile(r"\bWO\s?\d{2,4}\s?/\s?\d{5,6}(?:\s?A\d)?\b"), 0),
     ("AKTENZEICHEN", re.compile(r"\bEP\s?\d{7,8}(?:\.\d)?(?:\s?[AB]\d)?\b"), 0),
@@ -231,6 +248,17 @@ REGELN = [
         r"|\b\d{4}-\d{2}-\d{2}\b"), 0),
 ]
 
+# Regeln, die an einer anderen Kategorie haengen als ihr Typ: Ein
+# Geburtsdatum im Lebenslauf ist ein Datum, macht aber eine Person
+# erkennbar -- es wird mit "Personen" ersetzt, auch wenn "Datumsangaben"
+# (fuer Fristen und Zeitplan) aus ist. (Typ, Muster, Gruppe, Kategorie-Typ)
+_DATUM_EINZELN = (r"\d{1,2}\.\s?\d{1,2}\.\s?\d{4}|\d{1,2}\.?\s" + _MONATE + r"\s\d{4}"
+                  r"|" + _MONATE + r"\s\d{1,2},\s?\d{4}|\d{4}-\d{2}-\d{2}")
+REGELN_PERSONENBEZUG = [
+    ("DATUM", re.compile(r"(?:\bgeb\.|\bgeboren(?:\s+am)?|\bGeburtsdatum|\bdate of birth|\bborn(?:\s+on)?"
+                         r"|\bDOB)\s*:?\s*(" + _DATUM_EINZELN + r")", re.I), 1, "PERSON"),
+]
+
 # Vorschlaege, die standardmaessig NICHT angekreuzt sind (Maggy-Issue #130):
 # Vertragsnummern ("V123456"), interne Kennungen der Partner
 # ("ABC1-14F12345") und Dateinamen in Fusszeilen. Sie koennen ueber ein
@@ -251,8 +279,9 @@ def finde_regel_treffer(text, typen):
     Gibt eine Liste von Eintrag-Objekten zurueck (noch ohne Platzhalter)."""
     def sammle(regeln, mindestlaenge):
         kandidaten = []  # (start, ende, typ, text)
-        for typ, muster, gruppe in regeln:
-            if typ not in typen:
+        for regel in regeln:
+            typ, muster, gruppe = regel[:3]
+            if (regel[3] if len(regel) > 3 else typ) not in typen:
                 continue
             for m in muster.finditer(text):
                 treffer = m.group(gruppe)
@@ -271,7 +300,8 @@ def finde_regel_treffer(text, typen):
     # nicht verdraengen, sonst bliebe sie unangekreuzt stehen.
     belegt = []
     behalten = []
-    for kandidaten, aktiv in ((sammle(REGELN, 3), True), (sammle(REGELN_VORSCHLAG, 6), False)):
+    for kandidaten, aktiv in ((sammle(REGELN + REGELN_PERSONENBEZUG, 3), True),
+                              (sammle(REGELN_VORSCHLAG, 6), False)):
         kandidaten.sort(key=lambda k: (-(k[1] - k[0]), k[0]))
         for start, ende, typ, treffer in kandidaten:
             if any(start < e and ende > s for s, e in belegt):
@@ -904,6 +934,98 @@ def finde_aehnliche(text, eintraege, max_fundstellen=30):
     return funde
 
 
+# ---------- Geschaeftsidee: Fachwoerter, die anderswo stehen geblieben sind ----------
+#
+# Die KI meldet Textstellen; ein Fachwort daraus ("Chitosan") kann aber an
+# anderer Stelle noch einmal vorkommen ("Die Chitosan-Nadeln loesen sich
+# auf") und verraet dort die Idee. Gemeldet, nicht ersetzt: ob ein Wort die
+# Loesung verraet, entscheidet ein Mensch. Allgemeine Woerter, die in jedem
+# Antrag stehen, werden uebergangen.
+_IDEE_ALLGEMEIN = {
+    "unternehmen", "produkt", "produkte", "produkten", "produkts", "kunden", "kundinnen", "markt",
+    "marktes", "loesung", "l\u00f6sung", "l\u00f6sungen", "entwicklung", "entwickelt", "entwickeln",
+    "technologie", "technologien", "verfahren", "anwendung", "anwendungen", "nutzer", "nutzerinnen",
+    "zielgruppe", "gr\u00fcndung", "gruender", "gr\u00fcnder", "gr\u00fcnderteam", "vorhaben",
+    "projekt", "projekts", "ergebnisse", "ergebnis", "innovation", "innovativ", "innovative",
+    "innovativen", "bereits", "zwischen", "werden", "wurden", "k\u00f6nnen", "k\u00f6nnte", "sollen",
+    "dadurch", "au\u00dferdem", "zus\u00e4tzlich", "deutlich", "besonders", "insbesondere",
+    "gegen\u00fcber", "bestehende", "bestehenden", "herk\u00f6mmliche", "herk\u00f6mmlichen",
+    "einfach", "einfache", "schnell", "schneller", "g\u00fcnstiger", "kosten", "system", "systems",
+    "systeme", "software", "plattform", "hardware", "sensor", "sensoren", "daten", "messung",
+    "einsatz", "nutzung", "erm\u00f6glicht", "erm\u00f6glichen", "basiert", "basierend",
+    "mithilfe", "welche", "welcher", "welches", "dieser", "dieses", "diesen", "unsere", "unserer",
+    "unseren", "unseres", "eigenen", "erste", "ersten", "neuartig", "neuartige", "neuartigen",
+    "product", "products", "customers", "market", "solution", "solutions", "development",
+    "technology", "technologies", "application", "applications", "between", "through", "already",
+    "existing", "conventional", "enables", "allows", "therefore", "however", "because", "should",
+}
+
+
+def finde_idee_reste(text, eintraege, max_woerter=12):
+    """Woerter (ab 6 Buchstaben) aus ersetzten Stellen der Geschaeftsidee,
+    die im FERTIGEN Text noch stehen. Liste von (wort, umgebung)."""
+    ideen = [e for e in eintraege if e.aktiv and e.platzhalter and e.typ == "IDEE"]
+    if not ideen:
+        return []
+    in_umschreibung = set()
+    for e in ideen:
+        in_umschreibung.update(w.casefold() for w in re.findall(r"[^\W\d_]+", e.umschreibung or ""))
+    kandidaten = []
+    for e in ideen:
+        for w in re.findall(r"[^\W\d_]{6,}", e.text):
+            k = w.casefold()
+            if k in _IDEE_ALLGEMEIN or k in in_umschreibung or k in (x.casefold() for x in kandidaten):
+                continue
+            kandidaten.append(w)
+    funde = []
+    for w in kandidaten:
+        m = re.search(r"(?<![^\W\d_])" + re.escape(w) + r"(?![^\W\d_])", text, re.I)
+        if m:
+            funde.append((w, _umgebung(text, m.start(), m.end())))
+            if len(funde) >= max_woerter:
+                break
+    return funde
+
+
+def verbinde_ueberlappende_ideen(eintraege, text):
+    """Ueberlappen zwei gemeldete Stellen der Geschaeftsidee im Text nur
+    teilweise ("A B C" und "B C D"), ersetzt das Muster (laengster Treffer
+    zuerst) nur eine davon -- der Rest der anderen bliebe lesbar. Dafuer
+    kommt die verbundene Stelle "A B C D" als eigener Eintrag hinzu. Die
+    Einzelstellen bleiben fuer ihre uebrigen Vorkommen erhalten."""
+    ideen = [e for e in eintraege if e.typ == "IDEE" and e.aktiv]
+    if len(ideen) < 2:
+        return eintraege
+    bereiche = []   # (start, ende, eintrag)
+    for e in ideen:
+        for m in _muster_fuer_begriffe([e.text]).finditer(text):
+            bereiche.append((m.start(), m.end(), e))
+    bereiche.sort(key=lambda b: (b[0], -b[1]))
+    vorhanden = {schluessel_fuer(e.text) for e in eintraege}
+    neu = []
+    i = 0
+    while i < len(bereiche):
+        start, ende, beteiligte = bereiche[i][0], bereiche[i][1], [bereiche[i][2]]
+        j = i + 1
+        while j < len(bereiche) and bereiche[j][0] < ende:
+            if bereiche[j][1] > ende:
+                ende = bereiche[j][1]
+            if bereiche[j][2] not in beteiligte:
+                beteiligte.append(bereiche[j][2])
+            j += 1
+        verbunden = normalisiere_leerraum(text[start:ende])
+        k = schluessel_fuer(verbunden)
+        if len(beteiligte) > 1 and k not in vorhanden:
+            vorhanden.add(k)
+            teile = []
+            for e in beteiligte:
+                if e.umschreibung and e.umschreibung not in teile:
+                    teile.append(e.umschreibung)
+            neu.append(Eintrag(verbunden, "IDEE", quelle="abgeleitet", umschreibung=", ".join(teile)))
+        i = j
+    return eintraege + neu
+
+
 _HAUSNUMMER_REST = re.compile(r"\[ADRESSE_\d+[A-Z]?\]\s+\d{1,4}(?:\s?[a-zA-Z])?(?!\w|[.,]\d)")
 
 
@@ -1021,7 +1143,8 @@ KI_HINWEIS_IDEE = (
     "allgemeine Beschreibung statt der genauen L\u00f6sung. Bitte bewerte Markt, Wettbewerb "
     "und Gesch\u00e4ftsmodell auf dieser Grundlage, rate nicht, was genau dahinter steckt, und "
     "nenne die Stelle in deiner Antwort mit ihrem Platzhalter (z. B. [IDEE_1]). Wo f\u00fcr "
-    "eine Bewertung die genaue L\u00f6sung fehlt, sag das ausdr\u00fccklich."
+    "eine Bewertung die genaue L\u00f6sung fehlt, sag das ausdr\u00fccklich. [IDEE_1B] "
+    "bezeichnet einen Teil von [IDEE_1]. Namen bekannter Wettbewerber stehen im Klartext."
 )
 
 

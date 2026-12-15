@@ -1,6 +1,6 @@
 # Dokument-Anonymisierer
 
-Bereitet Dokumente (PDF, Word) lokal für eine KI im Internet vor: Namen,
+Bereitet Dokumente (PDF, Word, Excel) lokal für eine KI im Internet vor: Namen,
 Firmen, Adressen, Kontaktdaten, Bank- und Registerdaten werden durch
 Platzhalter wie `[PERSON_1]` ersetzt. Die Antwort der KI wird anschließend
 auf demselben Rechner zurückübersetzt. Die Zuordnung (der „Schlüssel“)

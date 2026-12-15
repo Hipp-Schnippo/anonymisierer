@@ -17,10 +17,10 @@ funktionieren Word-Dateien trotzdem.
 
 import os
 
-ENDUNGEN_VERTRAG = (".docx", ".pdf", ".txt", ".md")
+ENDUNGEN_VERTRAG = (".docx", ".pdf", ".xlsx", ".txt", ".md")
 
 DATEITYPEN_DIALOG = [
-    ("Verträge (PDF, Word)", "*.pdf *.docx"),
+    ("Dokumente (PDF, Word, Excel)", "*.pdf *.docx *.xlsx"),
     ("Textdateien", "*.txt *.md"),
     ("Alle Dateien", "*.*"),
 ]
@@ -59,6 +59,19 @@ class _WordDokument:
         return self._modul.verarbeite_docx(self.pfad, pfad_aus, ersetzer, bereinigen, bilder_entfernen)
 
 
+class _ExcelDokument:
+    def __init__(self, pfad):
+        import anonymisierer_xlsx as modul
+        self._modul = modul
+        self.pfad = pfad
+        self.hinweise = []
+        self.text = modul.lies_xlsx_text(pfad)
+        self.bilder = modul.zaehle_bilder(pfad)
+
+    def schreibe(self, pfad_aus, ersetzer, bereinigen=True, bilder_entfernen=True):
+        return self._modul.verarbeite_xlsx(self.pfad, pfad_aus, ersetzer, bereinigen, bilder_entfernen)
+
+
 def oeffne_dokument(pfad, melde=None):
     """Oeffnet eine Datei passend zur Endung. Wirft ValueError mit einer
     Meldung, die man der Nutzerin direkt zeigen kann."""
@@ -72,13 +85,18 @@ def oeffne_dokument(pfad, melde=None):
             raise ValueError(f"Für PDF-Dateien fehlt das Paket PyMuPDF ({e}). "
                              f"Installation: pip install pymupdf")
         return anonymisierer_pdf.PdfDokument(pfad, melde=melde)
+    if endung == ".xlsx":
+        return _ExcelDokument(pfad)
     if endung in (".txt", ".md"):
         return _TextDokument(pfad)
     if endung == ".doc":
         raise ValueError("Alte Word-Dateien (.doc) werden nicht unterstützt. Bitte die Datei "
                          "in Word öffnen und als .docx speichern.")
+    if endung in (".xls", ".xlsm", ".xlsb"):
+        raise ValueError("Diese Excel-Dateiart wird nicht unterstützt. Bitte die Datei in Excel "
+                         "öffnen und als „Excel-Arbeitsmappe (.xlsx)“ speichern.")
     raise ValueError(f"Dateiart „{endung or '?'}“ wird nicht unterstützt. "
-                     f"Möglich sind PDF, Word (.docx) und Textdateien.")
+                     f"Möglich sind PDF, Word (.docx), Excel (.xlsx) und Textdateien.")
 
 
 def lies_text(pfad):
@@ -90,4 +108,7 @@ def lies_text(pfad):
     if endung == ".pdf":
         import anonymisierer_pdf
         return anonymisierer_pdf.lies_pdf_text(pfad)
+    if endung == ".xlsx":
+        import anonymisierer_xlsx
+        return anonymisierer_xlsx.lies_xlsx_text(pfad)
     return _TextDokument(pfad).text
