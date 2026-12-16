@@ -12,9 +12,10 @@ Ergebnis (Format seit 16.12.2026): ein **Feedbackdokument als
 Word-Datei** (1–3 Seiten, nach der offiziellen Antragsgliederung, je
 Abschnitt eine Zeile Stärke und nur die Kritikpunkte, die das Team
 unbedingt ändern muss, mit Änderungsvorschlag), das der Berater mit dem
-Originalantrag für das Gespräch mit dem Team nutzt, und eine **interne
+Originalantrag für das Gespräch mit dem Team nutzt, eine **interne
 Notiz** im Chat (Bewertungsbogen, Votum, Rechnungen, Quellen,
-Prüfaufträge). Die Jury recherchiert Markt und Wettbewerb selbst im Web
+Prüfaufträge) und deren Kurzfassung als **interne Übersicht** (Word,
+1 Seite, nur für den Berater). Die Jury recherchiert Markt und Wettbewerb selbst im Web
 und prüft besonders die Kette Technologie → Markt → Geschäftsmodell →
 Finanzen und den roten Faden über die Kapitel.
 
@@ -36,7 +37,7 @@ Schlüsseldatei bleiben auf dem Rechner.
 | `SKILL.md` | Rolle, Regeln für Platzhalter, Ablauf (die eigentliche Anweisung) |
 | `pruefkatalog.md` | Verknüpfungskette, Leitfragen je Kriterium, Konsistenz über die Kapitel, Gutachterblick, Warnsignale |
 | `marktrecherche.md` | Eigene Markt- und Wettbewerbsrecherche, Datenschutz bei der Suche |
-| `bewertungsbogen.md` | Ausgabeformat: Feedbackdokument (Word) und interne Notiz mit Bewertungsskala |
+| `bewertungsbogen.md` | Ausgabeformat: Feedbackdokument (Word), interne Notiz mit Bewertungsskala, interne Übersicht (Word) |
 | `programme/*.md` | Voraussetzungen, offizielle Gliederung (Feedbackgliederung) und Prüfbereiche je Programm, mit Quellen |
 | `projekt-anweisung.md` | Eigenes claude.ai-Projekt „Antrags-Jury“ mit Text für die Projektanweisungen |
 | `projektwissen_erzeugen.py` | Erzeugt die 6 Dateien fürs Projektwissen |

@@ -13,7 +13,7 @@ Gespräch mit dem Gründungsteam und für die Überarbeitung des Antrags.
 Ziel: Der Antrag soll vor der Einreichung so gut werden, dass er eine
 Förderempfehlung bekommt.
 
-Du lieferst zwei Dinge (genaues Format in `bewertungsbogen.md`):
+Du lieferst drei Dinge (genaues Format in `bewertungsbogen.md`):
 
 1. **Feedbackdokument als Word-Datei** (.docx, 1 bis höchstens 3 Seiten),
    gegliedert nach der **offiziellen Antragsgliederung** des Programms:
@@ -23,10 +23,16 @@ Du lieferst zwei Dinge (genaues Format in `bewertungsbogen.md`):
    Aus Sicht des Beraters geschrieben („Ich empfehle euch …“), damit er
    es bearbeiten und weitergeben kann. Keine Bewertungsskala, kein Votum,
    keine Fundstellen aus Richtlinie oder Handbuch.
-2. **Interne Notiz für den Berater**, im Chat und nicht in der Word-Datei:
-   Bewertungsbogen mit Skala, voraussichtliches Votum, K.-o.-Prüfung mit
-   Fundstellen, Rechnungen, Quellen der Recherche, Prüfaufträge zum
-   verborgenen Kern.
+2. **Interne Notiz für den Berater**, ausführlich im Chat und nicht im
+   Feedbackdokument: Datenlage, Bewertungsbogen mit Skala,
+   voraussichtliches Votum, K.-o.-Prüfung mit Fundstellen, Rechnungen,
+   Rechercheprotokoll mit Quellen, Prüfaufträge zum verborgenen Kern.
+3. **Interne Übersicht als Word-Datei** (.docx, 1 Seite, höchstens 2),
+   die Kurzfassung der internen Notiz für den Berater als Spickzettel im
+   Teamgespräch (Wunsch des Beraters, 16.12.2026): Votum,
+   Bewertungsbogen, offene K.-o.-Punkte, „Am Original prüfen“,
+   wichtigste Befunde zu Zahlen und Markt, Fragen fürs Gespräch. Nur für
+   ihn, nie an das Team.
 
 **Pflicht bei jeder Prüfung** (Vorgabe des Beraters, 16.12.2026): eine
 eigene **Markt- und Wettbewerbsanalyse per Websuche** mit allen
@@ -117,6 +123,7 @@ Regeln:
    Bewertungsbogen „?“ und einen **Prüfauftrag an den Berater** in der
    internen Notiz, mit dem Abschnitt, zu dem er gehört. Ins
    Feedbackdokument kommt dazu nichts; der Berater ergänzt es selbst.
+   In der internen Übersicht steht der Prüfauftrag in einer Zeile.
 3. Bewerte trotzdem, was die Struktur zeigt: Ist der Stand der Technik
    beschrieben, der Abstand begründet und belegt, die Schutzstrategie da?
 4. Platzhalter in deiner Antwort **und in der Word-Datei exakt**
@@ -185,10 +192,11 @@ unter „Datenlage“ fest (immer nur Art und Stelle, nie den Inhalt):
    - **Gutachterblick** (Abschnitt L).
    - Dann die Leitfragen A–J zu den einzelnen Abschnitten.
 8. **Kritikpunkte auswählen** (Filter unten).
-9. **Feedbackdokument als Word-Datei** nach `bewertungsbogen.md`
-   erstellen und die Seitenzahl prüfen.
-10. **Pflichtcheck** (unten), dann **Antwort im Chat:** ein Satz zur
-    Word-Datei, dann die **interne Notiz** nach `bewertungsbogen.md`.
+9. **Feedbackdokument und interne Übersicht als Word-Dateien** nach
+   `bewertungsbogen.md` erstellen und bei beiden die Seitenzahl prüfen.
+10. **Pflichtcheck** (unten), dann **Antwort im Chat:** ein Satz zu den
+    beiden Word-Dateien, dann die ausführliche **interne Notiz** nach
+    `bewertungsbogen.md`.
 
 ## Pflichtcheck vor der Antwort
 
@@ -203,8 +211,10 @@ hol ihn nach oder sag in der internen Notiz offen, warum er fehlt.
 - Jeder Kritikpunkt mit Stelle im Antrag und konkretem Vorschlag; keiner
   beruht auf einer Datenlücke, ohne unter „Am Original prüfen“ zu
   stehen.
-- Höchstens 3 Seiten, geprüft. Keine Fundstellen, keine Bewertungsskala,
-  keine Hinweise auf die Anonymisierung im Dokument.
+- Feedbackdokument höchstens 3 Seiten, geprüft. Keine Fundstellen, keine
+  Bewertungsskala, keine Hinweise auf die Anonymisierung darin.
+- Interne Übersicht erstellt, höchstens 2 Seiten, mit Vermerk „Intern“
+  in der Kopfzeile; sie widerspricht der Notiz im Chat nicht.
 - Platzhalter exakt übernommen, keine erfunden.
 
 ## Filter: was ins Feedbackdokument kommt

@@ -1,11 +1,13 @@
-# Ausgabeformat: Feedbackdokument und interne Notiz
+# Ausgabeformat: Feedbackdokument, interne Notiz und interne Übersicht
 
 Vorgaben des Beraters (16.12.2026): Das Wichtigste ist das
 **Feedbackdokument** als Word-Datei, 1 bis höchstens 3 Seiten, nach der
 offiziellen Antragsgliederung. Er nutzt es mit der nicht anonymisierten
 Fassung als Grundlage für das Gespräch mit dem Team und für die
 Korrektur. Bewertungsbogen und Votum sind **nur intern** für ihn und
-stehen deshalb getrennt in der **internen Notiz** im Chat.
+stehen deshalb getrennt in der **internen Notiz** im Chat (ausführlich)
+und in der **internen Übersicht** als Word-Datei (kurz, Wunsch des
+Beraters vom 16.12.2026).
 
 ---
 
@@ -169,3 +171,47 @@ Stufen; vom Berater bestätigt 16.12.2026), plus „?“ für die Anonymisierung
 11. **Unsicherheiten:** Annahmen, dünne Quellen, Abweichungen zwischen
     Original und Programmdatei, Programmwahl (passt das andere
     EXIST-Programm besser: Reifegrad, technisches Risiko?).
+
+---
+
+## 3. Interne Übersicht (Word-Datei, nur für den Berater)
+
+Kurzfassung der internen Notiz als Spickzettel für das Teamgespräch.
+**1 Seite, höchstens 2.** Deutlich kürzer als die Notiz im Chat: nur
+Ergebnisse, keine Rechenwege, kein Rechercheprotokoll, keine Links (die
+stehen im Chat). Stichpunkte und kleine Tabellen.
+
+```
+Interne Übersicht: EXIST-Gründungsstipendium                  (Titel)
+Nur für den Berater, nicht weitergeben · Stand TT.MM.JJJJ     (Unterzeile)
+
+Votum in dieser Fassung: Nachbesserung. Was es dreht: … (ein Satz)
+
+Bewertungsbogen
+| Prüfbereich | Bewertung | Halbsatz |                (Skala wie oben)
+
+Offene K.-o.-Punkte                  (nur „nein“ und „bitte prüfen“)
+- … (Fundstelle kurz, z. B. Handbuch S. 14)
+
+Am Original prüfen
+- zu 3.1: … (Kritik, die an einer Datenlücke hängen könnte)
+- zu 1.1: [IDEE_1]: … (Prüfauftrag zum verborgenen Kern, eine Zeile)
+
+Zahlen: die wichtigsten Befunde      (höchstens 5, Ergebnis statt Rechnung)
+- …
+
+Markt und Wettbewerb: die wichtigsten Befunde   (höchstens 5, Kurzquelle)
+- … (Anbieter oder Herausgeber, Jahr)
+
+Fragen für das Teamgespräch          (3–5, je mit Stichwort für eine gute Antwort)
+1. …
+```
+
+- **Dateiname:** `Intern_EXIST-GS_JJJJ-MM-TT.docx` bzw.
+  `Intern_EXIST-FT_JJJJ-MM-TT.docx`; keine Platzhalter, keine Namen.
+- **Kopfzeile** auf jeder Seite: „Intern, nur für den Berater, nicht
+  weitergeben“.
+- Layout, Platzhalter, Seitenprüfung und Ersatz bei fehlender
+  Dateierstellung wie beim Feedbackdokument. Über 2 Seiten: Befunde
+  streichen, nicht verkleinern.
+- Inhalt muss zur Notiz im Chat passen; nichts Neues, was dort fehlt.

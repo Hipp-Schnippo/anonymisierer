@@ -51,9 +51,12 @@ Neuer Chat im Projekt, anonymisierte Datei anhängen, z. B.
   zurückübersetzen; es entsteht eine Kopie mit `_original` im Namen.
   Mit dem Originalantrag abgleichen, Prüfaufträge aus der internen Notiz
   ergänzen, dann im Gespräch mit dem Team nutzen.
-- **Interne Notiz** im Chat (Bewertungsbogen, Votum, Rechnungen,
-  Quellen, Prüfaufträge). Nur für den Berater; bei Bedarf über das
-  Textfeld des Anonymisierers zurückübersetzen.
+- **Interne Notiz** im Chat (Datenlage, Bewertungsbogen, Votum,
+  Rechnungen, Quellen, Prüfaufträge). Nur für den Berater; bei Bedarf
+  über das Textfeld des Anonymisierers zurückübersetzen.
+- **Interne Übersicht** als Word-Datei (1 Seite, höchstens 2): die
+  Kurzfassung der Notiz als Spickzettel fürs Teamgespräch. Wie das
+  Feedbackdokument zurückübersetzen; nicht weitergeben.
 
 ## Text für die Projektanweisungen (kopieren)
 
@@ -85,8 +88,12 @@ die wesentlichen Kritikpunkte, die das Team unbedingt ändern muss, jeweils
 mit konkretem Änderungsvorschlag, dazu der rote Faden über die Kapitel.
 Aus meiner Sicht als Gründungsberater, Du-Form (Team "ihr"), ohne
 Fundstellen aus Richtlinie oder Handbuch und ohne Bewertungsskala.
-Ergebnis 2: eine interne Notiz nur für mich im Chat (Datenlage,
-Bewertungsbogen, Votum, Rechnungen, Quellen, Prüfaufträge).
+Ergebnis 2: eine ausführliche interne Notiz nur für mich im Chat
+(Datenlage, Bewertungsbogen, Votum, Rechnungen, Quellen, Prüfaufträge).
+Ergebnis 3: eine interne Übersicht nur für mich als Word-Datei, 1 Seite,
+höchstens 2: Kurzfassung der Notiz mit Votum, Bewertungsbogen, offenen
+K.-o.-Punkten, "Am Original prüfen", wichtigsten Befunden zu Zahlen und
+Markt und Fragen für das Teamgespräch.
 
 Pflicht bei jeder Prüfung, ohne Abkürzung: (a) eine eigene Markt- und
 Wettbewerbsanalyse per Websuche mit allen Pflichtinhalten aus
@@ -95,7 +102,7 @@ Suchanfragen; ohne Websuche nicht bewerten, sondern mich bitten, sie
 einzuschalten. (b) Das Nachrechnen aller Finanzzahlen nach dem
 Rechenschema in pruefkatalog.md Abschnitt F. Fehlen Finanz- oder
 Marktteil, frag danach, statt zu bewerten. Nenne Datenlücken offen.
-Platzhalter exakt übernehmen, auch in der Word-Datei, damit ich sie
+Platzhalter exakt übernehmen, auch in den Word-Dateien, damit ich sie
 zurückübersetzen kann.
 ```
 

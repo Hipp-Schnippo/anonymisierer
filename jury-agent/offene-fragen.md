@@ -45,6 +45,9 @@
   Teams im Klartext führt zum Abbruch (Entscheidung des Beraters,
   16.12.2026). → Schritt 0 in `SKILL.md`, Projektanweisung.
 
+- Interne Übersicht zusätzlich als kurze Word-Datei für den Berater
+  (Ergebnis 3, Wunsch des Beraters). → `bewertungsbogen.md` Abschnitt 3.
+
 ## Noch offen
 - Originale im Projektwissen seit 16.12.2026 und mit den Programmdateien
   abgeglichen (Gliederungen, Prüfbereiche, Förderbeträge stimmen; EFT-Titel
