@@ -88,7 +88,7 @@ SEITENLEISTE_TEXT = "#FFFFFF"
 SEITENLEISTE_HINWEIS = "#D0D0D0"
 
 # Versionsnummer: steht im Namen der zip am Release (exe-bauen.yml liest sie hier aus).
-VERSION = "1.2"
+VERSION = "1.3"
 
 SCHRIFT = 14          # Grundgroesse; ueber "Schrift groesser/kleiner" skalierbar
 SCHRIFT_KLEIN = 13
@@ -160,16 +160,30 @@ def schreibe_fehlerprotokoll(details):
         pass
 
 
-def oeffne_im_dateimanager(pfad):
+def oeffne_im_dateimanager(pfad, datei=None):
+    """Oeffnet den Ordner ``pfad`` im Dateimanager. Mit ``datei`` wird unter
+    Windows die Datei darin markiert. Gibt False zurueck, wenn es nicht ging.
+
+    Der Dateidialog liefert unter Windows Pfade mit "/" (C:/Users/...); damit
+    oeffnete os.startfile den Ordner nicht zuverlaessig. Deshalb erst
+    normalisieren (Backslashes) und den Explorer direkt aufrufen."""
+    pfad = os.path.normpath(os.path.abspath(pfad))
     try:
         if sys.platform == "win32":
-            os.startfile(pfad)
+            if datei and os.path.exists(datei):
+                ziel = os.path.normpath(os.path.abspath(datei))
+                # explorer.exe meldet auch bei Erfolg Rueckgabewert 1: nicht pruefen
+                subprocess.Popen(f'explorer /select,"{ziel}"')
+            else:
+                os.startfile(pfad)
         elif sys.platform == "darwin":
             subprocess.Popen(["open", pfad])
         else:
             subprocess.Popen(["xdg-open", pfad])
+        return True
     except Exception:
-        pass
+        schreibe_fehlerprotokoll(traceback.format_exc())
+        return False
 
 
 HILFE_TEXT = """\
@@ -835,7 +849,10 @@ class _AnonymisiererOberflaeche:
 
     def _schluessel_ordner_oeffnen(self):
         os.makedirs(SCHLUESSEL_ORDNER, exist_ok=True)
-        oeffne_im_dateimanager(SCHLUESSEL_ORDNER)
+        if not oeffne_im_dateimanager(SCHLUESSEL_ORDNER):
+            self._in_zwischenablage(os.path.normpath(SCHLUESSEL_ORDNER))
+            self._melde("Der Ordner ließ sich nicht öffnen. Der Pfad ist kopiert (Strg+V im Explorer).",
+                        "warnung")
 
     # ---------- Hintergrundarbeit ----------
 
@@ -1320,8 +1337,15 @@ class _AnonymisiererOberflaeche:
             self._melde("Anonymisierte Datei erstellt. Sie liegt neben dem Original.", "gut")
 
     def _ausgabe_ordner_oeffnen(self):
-        if self._ausgabe_pfad:
-            oeffne_im_dateimanager(os.path.dirname(self._ausgabe_pfad))
+        if not self._ausgabe_pfad:
+            return
+        ordner = os.path.dirname(os.path.abspath(self._ausgabe_pfad))
+        if oeffne_im_dateimanager(ordner, datei=self._ausgabe_pfad):
+            self._melde(f"Ordner geöffnet: {os.path.normpath(ordner)}", "gut")
+        else:
+            self._in_zwischenablage(os.path.normpath(ordner))
+            self._melde("Der Ordner ließ sich nicht öffnen. Der Pfad ist kopiert: im Explorer oben "
+                        "in die Adresszeile klicken und mit Strg+V einfügen.", "warnung")
 
     def _ki_hinweis_kopieren(self):
         self._in_zwischenablage(kern.ki_hinweis(self._eintraege))
