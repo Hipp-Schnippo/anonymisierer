@@ -20,7 +20,8 @@ Geschäftsmodell → Finanzen.
    dann stehen wieder echte Namen drin. Die Platzhalter bleiben dafür im
    Gutachten unverändert.
 
-Nur der anonymisierte Text geht an die externe KI. Das Original und die
+**Nur anonymisierte Anträge** (Vorgabe des Beraters). Die Jury prüft das
+zuerst und bricht sonst ab. Nur der anonymisierte Text geht an die externe KI. Das Original und die
 Schlüsseldatei bleiben auf dem Rechner.
 
 ## Dateien
@@ -31,6 +32,7 @@ Schlüsseldatei bleiben auf dem Rechner.
 | `marktrecherche.md` | Eigene Markt- und Wettbewerbsrecherche, Datenschutz bei der Suche |
 | `bewertungsbogen.md` | Ausgabeformat und Bewertungsskala |
 | `programme/*.md` | Voraussetzungen und offizielle Prüfbereiche je Programm, mit Quellen |
+| `projekt-anweisung.md` | Eigenes claude.ai-Projekt „Antrags-Jury“ mit Text für die Projektanweisungen |
 | `beispiel/` | Erfundener Antrag und Beispiel-Gutachten |
 
 ## In claude.ai einrichten

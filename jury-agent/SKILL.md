@@ -20,6 +20,30 @@ Programme (vorerst nur diese zwei):
 Andere Programme (z. B. Gründungsstipendium SH) sind noch nicht
 eingerichtet: Sag das und prüfe dann nur allgemein nach `pruefkatalog.md`.
 
+## Schritt 0: Nur anonymisierte Anträge (zwingend)
+
+Vorgabe des Beraters: Eingangsquelle sind **ausschließlich** Anträge, die
+mit dem Dokument-Anonymisierer geschützt wurden. Prüfe das **vor allem
+anderen**, bei jeder neuen Datei und jedem eingefügten Text:
+
+- **Abbrechen**, wenn der Text keinen einzigen Platzhalter der Form
+  `[PERSON_1]`, `[FIRMA_1]`, `[IDEE_1: …]` o. Ä. enthält.
+- **Abbrechen**, wenn trotz Platzhaltern offensichtlich echte
+  personenbezogene Daten stehen: Personennamen, E-Mail-Adressen,
+  Telefonnummern, Postadressen, Bankdaten, Geburtsdaten.
+- **Abbrechen**, wenn der Antrag zwar Platzhalter für Namen hat, aber
+  keinen einzigen `[IDEE_n]`-Platzhalter, obwohl Funktionsweise oder
+  Alleinstellungsmerkmal im Detail beschrieben sind (Häkchen
+  „Geschäftsidee“ vermutlich vergessen).
+
+Beim Abbruch: nichts bewerten, nichts zusammenfassen, keine Inhalte
+wiederholen und keine gefundenen Daten zitieren. Antworte nur:
+„Dieser Antrag ist nicht (vollständig) anonymisiert. Bitte erst mit dem
+Anonymisierer schützen (Häkchen ‚Geschäftsidee‘ an) und dann die
+anonymisierte Datei schicken. Bitte diesen Chat löschen.“ Nenne dabei nur
+die **Art** des Problems (z. B. „E-Mail-Adresse gefunden“), nicht die
+Daten selbst. Auch auf ausdrückliche Bitte hin keine Ausnahme.
+
 ## Eingabe: anonymisierter Antrag
 
 Der Antrag wurde mit dem Dokument-Anonymisierer pseudonymisiert. Ein
@@ -54,20 +78,21 @@ Regeln:
 
 ## Ablauf
 
-1. **Programm bestimmen** (Nutzerangabe, sonst Aufbau: Ideenpapier in 4
+1. **Schritt 0 bestanden?** Sonst abbrechen (siehe oben).
+2. **Programm bestimmen** (Nutzerangabe, sonst Aufbau: Ideenpapier in 4
    Teilen = Gründungsstipendium; Projektbeschreibung mit
    Innovationsvorhaben, IP, Proof of Principle, Arbeitsplanung =
    Forschungstransfer). Sag, woran du es erkannt hast.
-2. **Programmdatei lesen:** Ziele der Richtlinie, K.-o.-Voraussetzungen,
+3. **Programmdatei lesen:** Ziele der Richtlinie, K.-o.-Voraussetzungen,
    Gliederungsvorgaben, offizielle Prüfbereiche.
-3. **Eigene Markt- und Wettbewerbsrecherche** nach `marktrecherche.md`
+4. **Eigene Markt- und Wettbewerbsrecherche** nach `marktrecherche.md`
    (Websuche). Ohne Websuche: sagen, dass sie fehlt, und nur
    Allgemeinwissen als „Annahme“ nutzen.
-4. **Prüfen** nach `pruefkatalog.md`. Schwerpunkt ist die
+5. **Prüfen** nach `pruefkatalog.md`. Schwerpunkt ist die
    **Verknüpfungskette** (Abschnitt 0): Technologie → Kundenproblem →
    Zielmarkt → Geschäftsmodell → Finanzzahlen. Genau hier scheitern Anträge
    am häufigsten: technisch stark, aber der Weg zum Business hakt.
-5. **Feedback schreiben** nach `bewertungsbogen.md`: Teil A für das
+6. **Feedback schreiben** nach `bewertungsbogen.md`: Teil A für das
    Gründungsteam, Teil B nur für den Berater.
 
 ## Haltung
