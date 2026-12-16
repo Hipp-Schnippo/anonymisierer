@@ -81,8 +81,7 @@ QUELLE_ANZEIGE = {"regel": "Regel", "ki": "KI", "abgeleitet": "abgeleitet", "man
                   # Geschaeftsidee in Team/Finanzen/Markteintritt: nur Vorschlag
                   "ki_vorschlag": "KI, nur Vorschlag (Team/Finanzen)",
                   # mal als Wettbewerber, mal als Firma gemeldet, selten genannt
-                  "wettbewerber_pruefen": "Wettbewerber? bitte prüfen",
-                  "liste": "Liste „Immer ersetzen“"}
+                  "wettbewerber_pruefen": "Wettbewerber? bitte prüfen"}
 WETTBEWERBER_QUELLEN = ("wettbewerber", "wettbewerber_pruefen")
 # Ein Wettbewerber wird nur ein paarmal genannt, das eigene Vorhaben oefter.
 WETTBEWERBER_HOECHSTENS = 3
@@ -1419,58 +1418,6 @@ def idee_ohne_ueberschriften(eintraege, text):
             ergebnis.append(Eintrag(t, "IDEE", quelle=e.quelle, aktiv=e.aktiv,
                                     umschreibung=e.umschreibung if t is laengster else ""))
     return ergebnis
-
-
-# ---------- Liste "Immer ersetzen" (Version 1.6) ----------
-#
-# Die lokale KI findet Namen nicht bei jedem Lauf gleich: Im zweiten
-# Durchgang desselben Antrags blieben Hochschule und Gruendungszentrum
-# stehen, die im ersten ersetzt waren. Begriffe, die in fast jedem Antrag
-# aus dem eigenen Haus stehen, ersetzt deshalb eine feste Liste, ganz ohne
-# KI. Sie ist in der Oberflaeche aenderbar (Einstellung "immer_ersetzen").
-
-IMMER_ERSETZEN_STANDARD = (
-    "# Ein Begriff pro Zeile. Er wird in jedem Dokument ersetzt, in dem er vorkommt.",
-    "# Mit \"Ort:\" davor als Ort, mit \"Person:\" als Person, mit \"Begriff:\" als",
-    "# Projekt-/Produktname, sonst als Firma/Einrichtung.",
-    "Christian-Albrechts-Universität zu Kiel",
-    "Christian-Albrechts-Universität",
-    "Universität Kiel",
-    "Kiel University",
-    "CAU",
-    "Zentrum für Entrepreneurship",
-    "Zentrums für Entrepreneurship",
-    "ZfE",
-    "Wirtschaftsförderung und Technologietransfer Schleswig-Holstein",
-    "WTSH",
-    "Ort: Kiel",
-)
-_LISTE_TYP = {"person": "PERSON", "firma": "FIRMA", "einrichtung": "FIRMA", "ort": "ORT",
-              "adresse": "ADRESSE", "begriff": "BEGRIFF", "projekt": "BEGRIFF", "produkt": "BEGRIFF"}
-
-
-def lies_liste(zeilen):
-    """[(begriff, typ)] aus den Zeilen der Liste "Immer ersetzen"."""
-    ergebnis, gesehen = [], set()
-    for zeile in zeilen or ():
-        zeile = normalisiere_leerraum(str(zeile))
-        if not zeile or zeile.startswith("#"):
-            continue
-        typ = "FIRMA"
-        m = re.match(r"^([A-Za-z\u00e4\u00f6\u00fc]+)\s*:\s*(.+)$", zeile)
-        if m and m.group(1).casefold() in _LISTE_TYP:
-            typ, zeile = _LISTE_TYP[m.group(1).casefold()], m.group(2).strip()
-        k = schluessel_fuer(zeile)
-        if len(zeile) >= 2 and k not in gesehen:
-            gesehen.add(k)
-            ergebnis.append((zeile, typ))
-    return ergebnis
-
-
-def eintraege_aus_liste(zeilen, text, typen=None):
-    """Eintraege fuer die Begriffe der Liste, die im Text vorkommen."""
-    return [Eintrag(begriff, typ, quelle="liste") for begriff, typ in lies_liste(zeilen)
-            if (typen is None or typ in typen) and _zaehle(text, begriff)]
 
 
 _HAUSNUMMER_REST = re.compile(r"\[ADRESSE_\d+[A-Z]?\]\s+\d{1,4}(?:\s?[a-zA-Z])?(?!\w|[.,]\d)")

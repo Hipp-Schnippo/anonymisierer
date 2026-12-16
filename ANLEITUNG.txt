@@ -19,11 +19,6 @@ Wozu?
   Abschnitt Wettbewerb und selten vorkommen, stehen als "Wettbewerber?
   bitte prüfen" ohne Häkchen da. Zwischenüberschriften bleiben lesbar.
 
-  Liste "Immer ersetzen" (links, "Liste bearbeiten ..."): Begriffe, die in
-  jedem Dokument ersetzt werden, auch wenn die lokale KI sie übersieht -
-  z. B. Hochschule, Gründungszentrum, Förderer. Ein Begriff pro Zeile,
-  "Ort:" oder "Person:" davor legt die Art fest.
-
   Auch der Dateiname wird anonymisiert: Aus "Ideenpapier_Muster-App.pdf"
   wird "Ideenpapier_[BEGRIFF_1]_anonym.pdf". Ein Name, der nur im
   Dateinamen steht, wird nicht erkannt - Datei dann vorher umbenennen.
