@@ -8,17 +8,23 @@ Gedacht für den Gründungsberater, nicht für die Antragsteller.
 Programme: EXIST-Gründungsstipendium und EXIST-Forschungstransfer
 (Phase I). Gründungsstipendium SH ist vorbereitet, aber zurückgestellt.
 
-Das Feedback geht an das Gründungsteam (Teil A, aus Sicht des Beraters);
-Teil B ist nur für den Berater. Die Jury recherchiert Markt und Wettbewerb
-selbst im Web und prüft besonders die Kette Technologie → Markt →
-Geschäftsmodell → Finanzen.
+Ergebnis (Format seit 16.12.2026): ein **Feedbackdokument als
+Word-Datei** (1–3 Seiten, nach der offiziellen Antragsgliederung, je
+Abschnitt eine Zeile Stärke und nur die Kritikpunkte, die das Team
+unbedingt ändern muss, mit Änderungsvorschlag), das der Berater mit dem
+Originalantrag für das Gespräch mit dem Team nutzt, und eine **interne
+Notiz** im Chat (Bewertungsbogen, Votum, Rechnungen, Quellen,
+Prüfaufträge). Die Jury recherchiert Markt und Wettbewerb selbst im Web
+und prüft besonders die Kette Technologie → Markt → Geschäftsmodell →
+Finanzen und den roten Faden über die Kapitel.
 
 ## Ablauf
 1. Antrag mit dem **Anonymisierer** schützen (Häkchen „Geschäftsidee“ an).
 2. Den anonymisierten Text der Antrags-Jury geben (siehe unten).
-3. Das Gutachten mit dem Anonymisierer **zurückübersetzen** (Schritt 3),
+3. Die Word-Datei mit dem Anonymisierer **zurückübersetzen** (Reiter
+   „2 · Zurückübersetzen“, „Datei auswählen und zurückübersetzen …“),
    dann stehen wieder echte Namen drin. Die Platzhalter bleiben dafür im
-   Gutachten unverändert.
+   Feedback unverändert.
 
 **Nur anonymisierte Anträge** (Vorgabe des Beraters). Die Jury prüft das
 zuerst und bricht sonst ab. Nur der anonymisierte Text geht an die externe KI. Das Original und die
@@ -28,10 +34,10 @@ Schlüsseldatei bleiben auf dem Rechner.
 | Datei | Inhalt |
 |---|---|
 | `SKILL.md` | Rolle, Regeln für Platzhalter, Ablauf (die eigentliche Anweisung) |
-| `pruefkatalog.md` | Verknüpfungskette, Leitfragen je Kriterium, Zahlenprüfungen, Warnsignale |
+| `pruefkatalog.md` | Verknüpfungskette, Leitfragen je Kriterium, Konsistenz über die Kapitel, Gutachterblick, Warnsignale |
 | `marktrecherche.md` | Eigene Markt- und Wettbewerbsrecherche, Datenschutz bei der Suche |
-| `bewertungsbogen.md` | Ausgabeformat und Bewertungsskala |
-| `programme/*.md` | Voraussetzungen und offizielle Prüfbereiche je Programm, mit Quellen |
+| `bewertungsbogen.md` | Ausgabeformat: Feedbackdokument (Word) und interne Notiz mit Bewertungsskala |
+| `programme/*.md` | Voraussetzungen, offizielle Gliederung (Feedbackgliederung) und Prüfbereiche je Programm, mit Quellen |
 | `projekt-anweisung.md` | Eigenes claude.ai-Projekt „Antrags-Jury“ mit Text für die Projektanweisungen |
 | `projektwissen_erzeugen.py` | Erzeugt die 6 Dateien fürs Projektwissen |
 | `beispiel/` | Erfundener Antrag und Beispiel-Gutachten |

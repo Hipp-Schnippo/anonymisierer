@@ -15,6 +15,28 @@
 7. Zwei Testanträge vorhanden.
 8. Ansprache: Du-Form (Team „ihr“, Einzelgründung „du“).
 
+## Beantwortet am 16.12.2026: Feedbackformat
+1. Richtlinien und Handbücher immer einbeziehen; der Berater lädt die
+   Originale ins Projektwissen. → `SKILL.md`, Abschnitt „Grundlagen“.
+2. Gliederung nach der offiziellen Antragsgliederung (Handbuch bzw.
+   Vorlage), fehlende Abschnitte markieren. → Feedbackgliederung in den
+   Programmdateien.
+3. Word-Datei zum Weiterbearbeiten, 1 bis höchstens 3 Seiten.
+4. Kein Bezug auf Richtlinienstellen im Dokument.
+5. Bewertungsbogen nur intern für den Berater; wichtiger ist das
+   Dokument als Grundlage für Gespräch und Korrektur mit dem Team.
+   → interne Notiz im Chat, `bewertungsbogen.md`.
+6. Eine Zeile Stärke je Abschnitt.
+7. Konsistenz und roter Faden über die Kapitel. → `pruefkatalog.md` K.
+8. Ergänzungen eines erfahrenen Gutachters, wo sie Mehrwert bringen.
+   → `pruefkatalog.md` L (Annahme, vom Berater noch zu bestätigen).
+
 ## Noch offen
+- Originale im Projektwissen seit 16.12.2026 und mit den Programmdateien
+  abgeglichen (Gliederungen, Prüfbereiche, Förderbeträge stimmen; EFT-Titel
+  und Förderfähigkeit der Mittel ergänzt). Es fehlt noch die Richtlinie
+  Forschungstransfer (BAnz AT 18.04.2023 B2).
+- Ergänzungen in `pruefkatalog.md` L bestätigen oder streichen.
 - Nach den Testläufen: Ist die Jury streng genug, zu streng, zu lang?
+  Passt das neue Feedbackdokument auf 1–3 Seiten?
 - Später: Gründungsstipendium SH (Handlungsleitfaden, WTSH-Vorlage).

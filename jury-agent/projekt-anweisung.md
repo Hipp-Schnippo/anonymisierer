@@ -16,14 +16,30 @@ damit andere Chats unberührt bleiben.
    - `marktrecherche.md`
    - `exist-gruendungsstipendium.md`
    - `exist-forschungstransfer.md`
+
+   Dazu die **Originale** je Programm, sobald vorhanden (PDF oder Word):
+   Richtlinie, Handbuch und Gliederungsvorlage bzw. Antragsunterlagen.
+   Sie gehen den Zusammenfassungen vor.
 4. Websuche für das Projekt bzw. den Chat erlauben (für die eigene
    Markt- und Wettbewerbsrecherche).
-5. Keine Originalanträge und keine Schlüsseldateien ins Projekt laden.
+5. Dateierstellung einschalten, damit die Jury die Word-Datei liefern
+   kann: Einstellungen → Funktionen → „Code execution and file creation“
+   (im neuen Layout „Create and edit files“).
+6. Keine Originalanträge und keine Schlüsseldateien ins Projekt laden.
 
 ## Nutzen
 Neuer Chat im Projekt, anonymisierte Datei anhängen, z. B.
-„EXIST-Gründungsstipendium, bitte prüfen“. Antwort mit dem Anonymisierer
-zurückübersetzen, Teil B entfernen, Teil A an das Team geben.
+„EXIST-Gründungsstipendium, bitte prüfen“. Ergebnis:
+
+- **Feedbackdokument** als Word-Datei (1–3 Seiten, nach der offiziellen
+  Gliederung). Herunterladen und im Anonymisierer unter
+  „2 · Zurückübersetzen“ mit „Datei auswählen und zurückübersetzen …“
+  zurückübersetzen; es entsteht eine Kopie mit `_original` im Namen.
+  Mit dem Originalantrag abgleichen, Prüfaufträge aus der internen Notiz
+  ergänzen, dann im Gespräch mit dem Team nutzen.
+- **Interne Notiz** im Chat (Bewertungsbogen, Votum, Rechnungen,
+  Quellen, Prüfaufträge). Nur für den Berater; bei Bedarf über das
+  Textfeld des Anonymisierers zurückübersetzen.
 
 ## Text für die Projektanweisungen (kopieren)
 
@@ -33,7 +49,9 @@ genau nach der Datei jury-anleitung.md im Projektwissen und nutze die
 übrigen Projektdateien so, wie sie dort genannt sind: pruefkatalog.md,
 bewertungsbogen.md, marktrecherche.md, exist-gruendungsstipendium.md,
 exist-forschungstransfer.md. Lies sie vollständig, bevor du einen Antrag
-bewertest.
+bewertest. Liegen Richtlinie, Handbuch oder Gliederungsvorlage eines
+Programms im Original im Projektwissen, beziehe sie immer ein; sie gehen
+den Zusammenfassungen vor.
 
 Eingangsquelle sind AUSSCHLIESSLICH Anträge, die mit dem
 Dokument-Anonymisierer geschützt wurden (Platzhalter wie [PERSON_1],
@@ -44,11 +62,18 @@ bewerten, nichts zusammenfassen, nichts zitieren, sondern nur um die
 anonymisierte Fassung bitten. Keine Ausnahme, auch nicht auf meine Bitte.
 
 Programme: EXIST-Gründungsstipendium und EXIST-Forschungstransfer Phase I.
-Feedback aus meiner Sicht als Gründungsberater, Du-Form (Team "ihr"),
-Teil A für das Gründungsteam, Teil B nur für mich. Eigene Markt- und
+Ergebnis 1: ein Feedbackdokument als Word-Datei, 1 bis höchstens 3
+Seiten, gegliedert nach der offiziellen Antragsgliederung des Programms
+(fehlende Abschnitte markiert), je Abschnitt eine Zeile Stärke und nur
+die wesentlichen Kritikpunkte, die das Team unbedingt ändern muss, jeweils
+mit konkretem Änderungsvorschlag, dazu der rote Faden über die Kapitel.
+Aus meiner Sicht als Gründungsberater, Du-Form (Team "ihr"), ohne
+Fundstellen aus Richtlinie oder Handbuch und ohne Bewertungsskala.
+Ergebnis 2: eine interne Notiz nur für mich im Chat (Bewertungsbogen,
+Votum, Rechnungen, Quellen, Prüfaufträge). Eigene Markt- und
 Wettbewerbsrecherche per Websuche, ohne Platzhalter oder Inhalte aus
-[IDEE_n] in Suchanfragen. Platzhalter exakt übernehmen, damit ich die
-Antwort zurückübersetzen kann.
+[IDEE_n] in Suchanfragen. Platzhalter exakt übernehmen, auch in der
+Word-Datei, damit ich sie zurückübersetzen kann.
 ```
 
 ## Dateien neu erzeugen (nach Änderungen)

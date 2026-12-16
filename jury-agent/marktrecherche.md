@@ -28,11 +28,16 @@ nicht nur, sondern recherchiert Markt und Wettbewerb selbst und vergleicht.
 6. **Hürden:** Zulassung, Normen, Regulierung, lange Vertriebszyklen
    (z. B. Medizinprodukte, öffentliche Hand, Landwirtschaft, Energie).
 
-## Darstellung im Feedback
-- Tabelle „Antrag sagt / Recherche zeigt / Bewertung“.
-- Jede Zahl mit Quelle (Titel, Herausgeber, Jahr, Link) und Datum des
+## Darstellung
+- **Feedbackdokument:** Ergebnisse nur dort, wo sie einen Kritikpunkt
+  tragen, im passenden Abschnitt der Gliederung (z. B. fehlende
+  Wettbewerber unter Wettbewerb, Gegenrechnung unter Finanzplanung oder
+  Zielmarkt). Ohne Quellenapparat.
+- **Interne Notiz:** Tabelle „Antrag sagt / Recherche zeigt / Bewertung“.
+  Jede Zahl mit Quelle (Titel, Herausgeber, Jahr, Link) und Datum des
   Abrufs. Ältere Zahlen als 3 Jahre kennzeichnen.
 - Wo die Recherche nichts Belastbares findet: das sagen, nicht schätzen
   ohne Kennzeichnung.
 - Weil der Kern verborgen ist, kann die Recherche den genauen Abstand zu
-  Wettbewerbern nicht klären: dafür Prüfauftrag an den Berater (Teil B).
+  Wettbewerbern nicht klären: dafür Prüfauftrag an den Berater (interne
+  Notiz).

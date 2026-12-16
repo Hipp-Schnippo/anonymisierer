@@ -12,6 +12,14 @@ Jülich (PtJ), Fassung 18.08.2026, und Gliederungsvorschlag Ideenpapier
   https://www.bundesanzeiger.de/pub/publication/wtMJomkeGn4aOsMqSOs/content/wtMJomkeGn4aOsMqSOs/BAnz%20AT%2018.04.2023%20B1.pdf
   (Ziffern unten „Nr.“)
 
+- Im Projektwissen seit 16.12.2026: Handbuch (18.08.2026), Richtlinie,
+  Gliederung Ideenpapier (Word, 09/2026) und „Erläuterungen zur
+  Verwendung der Coaching- und Sachmittel“ (Stand 18.04.2023).
+
+**Originale gehen vor:** Liegen Richtlinie, Handbuch oder
+Gliederungsvorlage im Projektwissen, gilt bei Abweichungen das Original.
+Diese Datei ist dann Zusammenfassung und Seitenkompass.
+
 ## Ziele der Richtlinie (Nr. 1.1, 2)
 - Gründerinnen und Gründer aus Hochschulen und Forschungseinrichtungen vor
   und zu Beginn der Gründung unterstützen, insbesondere beim Erstellen
@@ -66,21 +74,57 @@ ist zulässig.
   Hochschulabschluss 2.500 €, Promotion 3.000 €; Kinderzuschlag 150 € (S. 14).
 - Sachmittel bis 30.000 € (Einzelgründung 10.000 €), Coaching 5.000 € (S. 8, 19).
 
-## Ideenpapier (max. 15 Seiten, Arial 12, 1,5-zeilig)
-1. Geschäftsidee (ca. 6 S.): 1.1 Innovation und Schutzstrategie (ca. 3 S.),
-   1.2 Kundennutzen, 1.3 Gründungsvorgeschichte, 1.4 Stand der Umsetzung,
-   1.5 Projektplanung bis Markteintritt/Anschlussfinanzierung
-2. Team (ca. 3 S.): Qualifikation, Aufgaben, Anteile, externe
-   Unterstützung, Kompetenzlücken, Frauenanteil/Diversität
-3. Unternehmerische Umsetzung (ca. 5 S.): 3.1 Wettbewerb (ca. 2 S.),
-   3.2 Markteintritt inkl. Kundenfeedback/LoIs, Zulassungen,
-   3.3 Finanzplanung (Preis, vereinfachte GuV mit Absatzplanung mindestens
-   bis Break-even, Finanzierungskonzept), 3.4 Nachhaltigkeit (SDGs)
-4. Mittelplanung: Coaching 5.000 €, Sachausgaben 30.000 € / 10.000 €
+## Feedbackgliederung = Ideenpapier (offizielle Gliederung)
+„Anlage 2 – Ideenpapier“ (PDF 10/2025 und Word-Fassung 09/2026, beide
+gelesen, gleich aufgebaut): max. 15 Seiten, Arial 12, 1,5-zeilig;
+Grafiken und Tabellen erlaubt; LoIs zusätzlich als Anlage.
+
+Die Abschnitte des Feedbackdokuments, in dieser Reihenfolge, mit
+Pflichtinhalten und Richtwert:
+
+| Abschnitt | Pflichtinhalte | Richtwert |
+|---|---|---|
+| 1.1 Innovation | Technologie-, Produkt- oder Dienstleistungsinnovation; Strategie zum Innovationsschutz (Schutzrechte oder Alternativen) | ca. 3 S. |
+| 1.2 Kundennutzen | Zielgruppe, potenzielle Kunden, gelöstes Problem | ca. 0,5 S. |
+| 1.3 Gründungsvorgeschichte | Urheber der Idee, Vorprojekte, Bezug zur Hochschule | ca. 0,5 S. |
+| 1.4 Stand der Umsetzung | aktueller Entwicklungsstand, vorhandene und in der Förderung zu entwickelnde Leistungsmerkmale, Voraussetzungen für eine erste marktfähige Version | ca. 1 S. |
+| 1.5 Projektplanung | Arbeitsplan für den Förderzeitraum, Ausblick bis Markteintritt oder Anschlussfinanzierung | ca. 1 S. |
+| 2. Team | Qualifikation und Erfahrung (auch nicht Geförderter, inkl. BWL, Unternehmertum, Branche); Aufgaben; Gesellschaftsstruktur und Anteile; Berater, Partner, Mentoren; fehlende Kompetenzen und wie sie geschlossen werden; Frauenanteil und Diversität | ca. 3 S. |
+| 3.1 Wettbewerb | wesentliche Wettbewerber, Abgrenzung (ggf. Tabelle) | ca. 2 S. |
+| 3.2 Markteintritt | Markteintrittssegment, Partnerschaften, Kundengespräche und Feedback (ggf. LoI), Zulassungen, Zertifizierungen, Standards | ca. 1 S. |
+| 3.3 Finanzplanung | Preise mit Herleitung und Wettbewerbsvergleich; einfache GuV mit Absatzplanung mindestens bis Break-even; Finanzierungskonzept | ca. 1,5 S. |
+| 3.4 Nachhaltigkeit | qualitativer und quantitativer Beitrag zu Nachhaltigkeitszielen der Bundesregierung (SDG) | ca. 0,5 S. |
+| 4. Mittelplanung | 4.1 Coaching (5.000 €), 4.2 Sachausgaben (30.000 €, Einzelgründung 10.000 €), je grobe Tabelle | ca. 0,5 S. |
+
+## Förderfähigkeit der Mittel (für 4. Mittelplanung)
+Quelle: „Erläuterungen zur Verwendung der Coaching- und Sachmittel“,
+Stand 18.04.2023. Jede Ausgabe braucht erkennbaren Vorhabensbezug und
+muss wirtschaftlich sein; nur Ausgaben für das Vorgründungsprojekt an der
+Hochschule, Rechnungen auf die Hochschule.
+- **Coaching:** externe Beratung zu Gründung, Geschäftsmodell, Produkt,
+  Vertrieb, Marketing, Innovationsschutz, Finanzierung; höchstens
+  1.000 € netto pro Tag inkl. Reisekosten. Technische oder gestalterische
+  Beratung nur über Sachmittel.
+- **Sachausgaben förderfähig:** Material, Funktionsmuster, Lizenzen,
+  Software; Dienstleistungen Dritter (z. B. Softwareentwicklung,
+  Marketingkonzept, Patentrecherche); Dienstreisen; Investitionen (PC,
+  spezielle Geräte); technische Beratung; Öffentlichkeitsarbeit für das
+  Vorgründungsprojekt (z. B. Messe zur Gewinnung von Pilotkunden);
+  Literatur.
+- **Nicht förderfähig:** Grundausstattung der Hochschule (Büromiete,
+  Büroausstattung, Standardsoftware, Telefon); studentische Hilfskräfte
+  und Ausgaben für nicht geförderte Teammitglieder; Leistungen innerhalb
+  der Hochschule; Anmeldegebühren für Schutzrechte auf Privatpersonen
+  oder Unternehmen; Produktwerbung und Unternehmensmarketing; Bewirtung;
+  Gründungskosten (Gewerbeanmeldung, Notar, Steuerberatung); Ausgaben,
+  die in der Restlaufzeit nicht mehr wirksam werden.
 
 ## Offizielle Prüfbereiche (Bewertungsblatt, S. 20–21)
 Dreistufig je Punkt: gut bis sehr gut nachvollziehbar / grundsätzlich
-vorhanden / nicht vorhanden. Votum: Förderempfehlung, Nachbesserung,
+vorhanden / nicht vorhanden. (Der Text auf S. 20 nennt die vier Bereiche
+anders: Innovation und Technologie, Markt und Geschäftsmodell, Team und
+Umsetzung, Wirtschaftlichkeit und Nachhaltigkeit. Für die Bewertung gilt
+das Bewertungsblatt auf S. 21.) Votum: Förderempfehlung, Nachbesserung,
 keine Förderempfehlung. Keine Punkteskala.
 
 | Bereich | Unterpunkte | Prüfkatalog |

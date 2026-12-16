@@ -1,6 +1,6 @@
 # Prüfkatalog: Leitfragen je Kriterium
 
-Gilt für alle drei Programme. Welche Kriterien offiziell geprüft werden und
+Gilt für beide Programme. Welche Kriterien offiziell geprüft werden und
 wie sie gewichtet sind, steht in der jeweiligen Programmdatei. Leitfragen
 ohne Quellenangabe sind fachliche Erfahrungswerte (Annahme), keine
 offiziellen Vorgaben.
@@ -126,9 +126,77 @@ ohne Vertriebskosten; Arbeitsplan ohne Marktmeilensteine.
 - Ökologische, soziale und ökonomische Wirkung, mögliche negative Effekte?
 
 ## J. Form und Lesbarkeit
-- Gliederung entspricht der Vorlage des Programms? Seitenlimit?
+- Gliederung entspricht der Vorlage des Programms (Feedbackgliederung in
+  der Programmdatei)? Fehlende Abschnitte oder Pflichtinhalte?
+  Seitenlimit und Richtwerte je Kapitel eingehalten?
 - Für fachfremde Gutachter verständlich? Fachjargon erklärt?
-- Widersprüche zwischen Abschnitten?
+- Widersprüche zwischen Abschnitten: siehe K.
+
+## K. Konsistenz über die Kapitel (roter Faden)
+Wunsch des Beraters (16.12.2026): Der Antrag muss einen logischen Faden
+haben. Gutachter lesen quer; jeder Widerspruch kostet Glaubwürdigkeit.
+Abschnitt 0 prüft die Logik der Kette, hier geht es um den Abgleich der
+Aussagen zwischen den Kapiteln:
+- **Zielgruppe:** dieselbe Kundengruppe und dasselbe erste Segment in
+  Kundennutzen, Markt, Markteintritt und Absatzplanung, mit denselben
+  Begriffen?
+- **Nutzenversprechen:** Was die Innovation verspricht, taucht als
+  Kundennutzen, als Abgrenzung im Wettbewerb und als Preisargument
+  wieder auf? Der Vorteil in der Wettbewerbstabelle ist derselbe wie in
+  der Innovationsbeschreibung?
+- **Zahlen:** Preise, Mengen, Marktgrößen, Umsätze, Teamgröße,
+  Personalmonate und Fördermittel gleich in Text, Tabellen, Finanzplan
+  (Excel) und Mittelplanung?
+- **Zeitplan:** Entwicklungsstand → Arbeitsplan → Markteintritt →
+  Umsatzbeginn passen zeitlich zusammen? (Warnsignal: Umsatz vor
+  Produktreife, Zulassung oder Pilotphase.)
+- **Team und Arbeitsplan:** Jede Aufgabe hat eine verantwortliche Person
+  mit passender Qualifikation; die im Teamkapitel genannten
+  Kompetenzlücken werden im Plan und in den Mitteln geschlossen
+  (Coaching, Einstellung, Partner)?
+- **Mittel und Arbeitsplan:** Größere Sachausgaben gehören zu einem
+  Arbeitspaket oder Meilenstein; nichts geplant ohne Mittel, nichts
+  beantragt ohne Arbeitspaket?
+- **Risiken und Maßnahmen:** Genannte Risiken (Technik, Zulassung,
+  Vertrieb) haben Platz im Arbeitsplan und in den Kosten?
+- **Nachhaltigkeit und Geschäftsmodell:** Folgt der behauptete Effekt
+  aus dem Produkt, oder ist er angeheftet?
+- **Erzählung:** Verspricht die Zusammenfassung bzw. der Anfang etwas,
+  das später fehlt oder anders dargestellt wird?
+
+## L. Gutachterblick: was erfahrene Gutachter zusätzlich prüfen
+Ergänzung auf Wunsch des Beraters (16.12.2026). Erfahrungswerte
+(Annahme), keine offiziellen Vorgaben:
+1. **Schnelltest der ersten Seite:** Versteht eine fachfremde Gutachterin
+   nach der ersten Seite bzw. der Zusammenfassung in zwei Minuten:
+   Problem, Lösung, Kunde, Vorsprung, Team und was am Förderende
+   erreicht ist? Wenn nicht, ist das ein Kritikpunkt im ersten Abschnitt.
+2. **Tragende Aussagen belegt?** Die 3–5 Aussagen, auf denen der Antrag
+   ruht („Kunden zahlen X“, „Y % besser als …“, „Z mögliche Kunden“), je:
+   belegt (Messung, LoI, Quelle) / teilweise / nur behauptet. Eine nur
+   behauptete tragende Aussage ist ein Kritikpunkt.
+3. **Förderlogik:** Was ist am Förderende messbar erreicht (Prototyp mit
+   Kennwert, Pilotkunden, Gründung, beim Forschungstransfer Proof of
+   Concept), und wofür genau braucht es dafür die Förderung? Führt dieser
+   Stand zur Anschlussfinanzierung (Investorenreife, EXIST-FT Phase II)?
+4. **Gesellschafterstruktur und Bindung:** Liegen die Anteile
+   mehrheitlich bei den aktiv Gründenden (für Investoren üblich, für
+   EXIST-FT Phase II Pflicht)? Rolle von Professorin oder Professor,
+   Hochschule und nicht Geförderten? Bleibt das Team nach der Förderung
+   in Vollzeit?
+5. **Abhängigkeit von Dritten:** Bestellt ein Pilotkunde oder
+   LoI-Partner faktisch die Entwicklung, droht der Ausschluss
+   „Entwicklung im Auftrag oder Interesse Dritter“. Exklusivitäts- oder
+   Rechtewünsche in LoIs beachten.
+6. **Formalia und Anlagen:** Seitenlimit, Gliederung, Pflichtanlagen
+   (Mentorenerklärung, Lebensläufe, LoIs, beim Forschungstransfer
+   Arbeitsplanung und Proof of Principle). Was im anonymisierten Text
+   fehlt, kommt als „bitte prüfen“ in die interne Notiz, nicht als
+   Mangel ins Dokument.
+7. **Wiedereinreichung:** Ist der Antrag eine überarbeitete Fassung
+   (der Forschungstransfer fragt nach früheren EXIST-Anträgen)? Dann muss
+   die frühere Kritik erkennbar beantwortet sein. Liegt ein früheres
+   Gutachten anonymisiert vor, Punkt für Punkt abgleichen.
 
 ## Typische Warnsignale (Annahme, Erfahrungswerte)
 - „Wir haben keine Konkurrenz.“

@@ -2,8 +2,9 @@
 
 Stand der Recherche: 15.12.2026. Quelle: Handbuch des Projektträgers
 Jülich (PtJ), Fassung 18.08.2026, 5. Auflage. Seitenangaben beziehen sich
-darauf. Die Gliederungsvorlage der Projektbeschreibung ist nur als
-Download verlinkt; gelesen wurde die Fassung vom 10.09.2025 (unten).
+darauf. Gliederung der Projektbeschreibung und Arbeitsplanung: Anlage
+I.2a/I.2b, Stand 02/2026 (gelesen 16.12.2026, im Projektwissen); gleich
+aufgebaut wie die Antragsunterlagen vom 10.09.2025.
 
 - Handbuch: https://exist.de/wp-content/uploads/2026/08/260818_Handbuch_EFT_barrierefrei.pdf
 - Richtlinie vom 11.04.2023 (BAnz AT 18.04.2023 B2), gültig bis 31.12.2029,
@@ -11,6 +12,16 @@ Download verlinkt; gelesen wurde die Fassung vom 10.09.2025 (unten).
   https://www.bundesanzeiger.de/pub/publication/w7ttUSCiuBuormB6OJn/content/w7ttUSCiuBuormB6OJn/BAnz%20AT%2018.04.2023%20B2.pdf
 - Antragsunterlagen Phase I (Gliederung Projektbeschreibung, Arbeitsplanung):
   https://exist.de/wp-content/uploads/2023/05/250910-Antragsunterlagen-Phase-I-EXIST-Forschungstransfer.pdf
+  und Anlage I.2a/I.2b (Stand 02/2026):
+  https://exist.de/wp-content/uploads/2026/03/260218-Anlage-I_2a_b.pdf
+- Im Projektwissen seit 16.12.2026: Handbuch (18.08.2026), Antragsunterlagen
+  (10.09.2025), Anlage I.2a/I.2b (02/2026). Die Richtlinie
+  Forschungstransfer (B2) fehlt dort noch.
+
+**Originale gehen vor:** Liegen Richtlinie, Handbuch oder
+Antragsunterlagen im Projektwissen, gilt bei Abweichungen das Original
+(auch für die genauen Abschnittstitel unten). Diese Datei ist dann
+Zusammenfassung und Seitenkompass.
 
 ## Ziele der Richtlinie (Nr. 1.1, 2)
 - Unterstützung bei **technisch besonders risikoreichen und aufwändigen
@@ -32,34 +43,80 @@ Download verlinkt; gelesen wurde die Fassung vom 10.09.2025 (unten).
   bei positivem Ergebnis Präsentation vor der vom Ministerium berufenen
   Expertenjury, deren positives Votum Voraussetzung ist.
 
-## Gliederung der Projektbeschreibung Phase I (max. 25 Seiten)
+## Gliederung der Projektbeschreibung Phase I (Anlage I.2a)
+Sollte 25 Seiten nicht überschreiten; Anhänge für Unterstützungsschreiben
+zulässig; Proof of Principle als Anhang max. 3 Seiten. Orientiert sich am
+Businessplan; Ziel des Entwicklungsvorhabens ist der Proof of Concept.
+
 1. Zusammenfassung
 2. Geschäftsidee
-3. Team: Know-how, unternehmerische Erfahrung, Aufgaben, Kompetenzlücken,
-   Schlüsselpersonen und Partner, Frauenanteil, Diversität,
-   Gesellschaftsstruktur und Anteile
-4. Innovationsvorhaben: 4.1 Vorgeschichte und Entwicklungsstand (Proof of
-   Principle, frühere EXIST-Anträge); 4.2 Neuheit ggü. Stand der Technik,
-   konkurrierende Technologien; 4.3 IP-Situation (Schutzrechte-Tabelle,
-   Erwerb von der Hochschule, Freedom to Operate); 4.4 FuE-Konzept mit
-   prüfbaren Meilensteinen, Begründung bei mehr als 18 Monaten, Proof of
-   Concept am Laufzeitende
-5. Nachhaltigkeit (qualitativ und quantitativ, SDG nennen)
-6. Markt und Wettbewerb: 6.1 Zielmarkt, Potenzial, Segmente, Wachstum,
-   geplante Marktanteile und Umsatz; 6.2 Kundenproblem, Hauptwettbewerber,
-   Alleinstellung; 6.3 Markteintritt (Zielgruppe, LoIs, Barrieren inkl.
-   Zulassung, Marketing und Vertrieb, Partnerschaften)
-7. Unternehmensplanung: 7.1 Geschäftsmodell inkl. Preismodell;
-   7.2 Finanzplanung in Jahresscheiben über **5 Jahre**, mindestens bis
-   zur Gewinnschwelle: Investitions-, GuV- und Liquiditätsplanung,
-   Kapitalbedarf, Finanzierungskonzept
+3. Team: Know-how-Träger, Qualifikation, unternehmerische Erfahrung;
+   Aufgabenverteilung; Schließung von Kompetenzlücken; Schlüsselpersonen,
+   Netzwerk- und Kooperationspartner; Rollen der Frauen im Team;
+   Diversität; geplante Gesellschaftsstruktur mit Anteilsverteilung
+4. Innovationsvorhaben:
+   4.1 Gründungsvorgeschichte und Entwicklungsstand (Vorläuferprojekte
+   inkl. früherer Einreichungen in EXIST-Forschungstransfer; eigene
+   Vorarbeiten, Proof of Principle);
+   4.2 Innovation (Innovationsgehalt in Abgrenzung zum Stand der Technik;
+   alternative bzw. konkurrierende Technologien);
+   4.3 IP-Situation (Tabelle der eigenen Schutzrechte mit Stand und
+   Schutzumfang; Konzept zum Erwerb von Schutzrechten der Hochschule;
+   alternative Sicherung der Alleinstellung; Freedom to Operate);
+   4.4 FuE-Konzept (Arbeitsziele, Entwicklungskonzept für Phase I und bis
+   zur Markteinführung; prüfbare Meilensteine für den gesamten
+   Entwicklungspfad; Begründung bei mehr als 18 Monaten; Proof of Concept
+   bzw. Entwicklungsstand am Laufzeitende)
+5. Nachhaltigkeit (qualitativ und quantitativ, SDG benennen, Auswirkungen
+   abschätzen)
+6. Markt und Wettbewerb:
+   6.1 Marktsituation (Zielmarkt; Potenzial, Segmente, Wachstum; geplante
+   Marktanteile und Umsatzpotenziale);
+   6.2 Kundennutzen und Wettbewerb (Kundenproblem und -nutzen; wesentliche
+   Wettbewerber; Alleinstellungsmerkmale);
+   6.3 Markteintritt (Zielgruppe und potenzielle Kunden, LoIs beifügen;
+   Markteintrittsbarrieren inkl. Zulassung; Marketing und Vertrieb;
+   strategische Partnerschaften)
+7. Unternehmensplanung:
+   7.1 Geschäftsmodell inkl. des geplanten Preismodells;
+   7.2 Finanzplanung in Jahresscheiben mit Erläuterungen, **5 Jahre** nach
+   Gründung, mindestens bis zur Gewinnschwelle: Investitions-, GuV- und
+   Liquiditätsplanung, Kapitalbedarf und Finanzierungskonzept
 8. Unternehmensorganisation: Rechtsform, Organigramm
 
-Arbeitsplanung (5–10 Seiten): Arbeitspakete mit Zielen, Aufgaben und
-Personen, Problem und Risiken, Lösungsweg, Mitteleinsatz; Balkenplan
-monatsgenau; Ressourcentabelle Sach-/Investitionsmittel mit Begründung;
-Meilensteintabelle (ergebnisorientiert, mit Termin); Definition des Proof
-of Concept. Proof of Principle als Anhang max. 3 Seiten.
+Arbeitsplanung (Anlage I.2b, sollte 5–10 Seiten umfassen): je
+Arbeitspaket Ziele, Aufgaben mit Personen, Problem und Risiken,
+Lösungsweg, Mitteleinsatz (Sach- und Personalmittel); Balkenplan mit
+monatsgenauer Zuordnung der Teammitglieder; Ressourcentabelle Sach- und
+Investitionsmittel mit Begründung; Meilensteintabelle (Nr., Name,
+ergebnisorientierte Kurzbeschreibung, Termin); Definition des Proof of
+Concept. Auch die Erstellung des Businessplans gehört in die Planung.
+
+## Feedbackgliederung (Abschnitte im Feedbackdokument)
+Offizielle Titel aus Anlage I.2a/I.2b, in dieser Reihenfolge.
+Pflichtinhalte je Abschnitt: siehe Gliederung oben.
+
+1. Zusammenfassung
+2. Geschäftsidee
+3. Team
+4.1 Gründungsvorgeschichte und Entwicklungsstand
+4.2 Innovation
+4.3 IP-Situation
+4.4 FuE-Konzept
+5. Nachhaltigkeit
+6.1 Marktsituation
+6.2 Kundennutzen und Wettbewerb
+6.3 Markteintritt
+7.1 Geschäftsmodell
+7.2 Finanzplanung
+8. Unternehmensorganisation
+Arbeitsplanung (eigenes Dokument)
+Proof of Principle (Anhang)
+
+Liegt die Arbeitsplanung oder der Proof of Principle nicht vor, im
+Dokument „Lag zur Prüfung nicht vor.“ schreiben statt „Fehlt im Antrag.“
+und in der internen Notiz „bitte prüfen“. Bei 16 Abschnitten wird es auf
+3 Seiten eng: Abschnitte ohne zwingende Änderung kurz halten.
 
 ## Ziel und Zielgruppe
 - Bundesprogramm (BMWE, ESF Plus). Unterstützt Gründungsvorbereitung und
