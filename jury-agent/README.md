@@ -33,23 +33,20 @@ Schlüsseldatei bleiben auf dem Rechner.
 | `bewertungsbogen.md` | Ausgabeformat und Bewertungsskala |
 | `programme/*.md` | Voraussetzungen und offizielle Prüfbereiche je Programm, mit Quellen |
 | `projekt-anweisung.md` | Eigenes claude.ai-Projekt „Antrags-Jury“ mit Text für die Projektanweisungen |
+| `projektwissen_erzeugen.py` | Erzeugt die 6 Dateien fürs Projektwissen |
 | `beispiel/` | Erfundener Antrag und Beispiel-Gutachten |
 
-## In claude.ai einrichten
-1. Einmalig: In claude.ai unter Einstellungen → Fähigkeiten
-   („Capabilities“) die Code-Ausführung bzw. „Dateien erstellen und
-   bearbeiten“ einschalten (Skills brauchen das) und die Websuche
-   erlauben.
-2. Die Datei `antrags-jury.zip` hochladen: in der Seitenleiste
-   „Plugins“ (claude.ai/plugins) → „Add“ → „Upload plugin“; in älteren
-   Ansichten „Customize“ → „Skills“ → „+“ → „Upload a skill“.
-   Quelle: https://support.claude.com/en/articles/12512180-use-skills-in-claude
-3. Neuer Chat: „Prüfe diesen EXIST-Antrag als Jury“ und die anonymisierte
-   Datei anhängen oder den Text einfügen.
+## In claude.ai einrichten (gewählter Weg: eigenes Projekt, ohne Skill)
+Entscheidung des Beraters, 16.12.2026: Die Jury lebt nur im claude.ai-Projekt
+„Antrags-Jury“, damit andere Chats unberührt bleiben. Anleitung und Text für
+die Projektanweisungen: `projekt-anweisung.md`. Die 6 Dateien fürs
+Projektwissen erzeugt `projektwissen_erzeugen.py` aus den Dateien hier
+(SKILL.md wird dort zu `jury-anleitung.md`).
 
-Die zip enthält den Ordner `antrags-jury/` (Name muss zum Skill passen) mit
-SKILL.md, Prüfkatalog, Bewertungsbogen, Marktrecherche und den beiden
-EXIST-Programmdateien. Neu bauen nach Änderungen:
+**Alternative Skill** (nicht genutzt): Ordner als zip `antrags-jury/`
+(Name muss zum Skill passen) in claude.ai unter „Plugins“ bzw.
+„Customize → Skills“ hochladen,
+siehe https://support.claude.com/en/articles/12512180-use-skills-in-claude
 
     cd jury-agent && rm -rf /tmp/aj && mkdir -p /tmp/aj/antrags-jury/programme \
       && cp SKILL.md pruefkatalog.md bewertungsbogen.md marktrecherche.md /tmp/aj/antrags-jury/ \
