@@ -88,7 +88,7 @@ SEITENLEISTE_TEXT = "#FFFFFF"
 SEITENLEISTE_HINWEIS = "#D0D0D0"
 
 # Versionsnummer: steht im Namen der zip am Release (exe-bauen.yml liest sie hier aus).
-VERSION = "1.6"
+VERSION = "1.7"
 
 SCHRIFT = 14          # Grundgroesse; ueber "Schrift groesser/kleiner" skalierbar
 SCHRIFT_KLEIN = 13
@@ -247,12 +247,6 @@ Der Aufbau der Seiten bleibt erhalten.
 
 • Alte Word-Dateien (.doc) bitte zuerst in Word als .docx speichern, alte \
 Excel-Dateien (.xls) als .xlsx.
-
-• Liste „Immer ersetzen“ (links in der Seitenleiste): Begriffe, die in fast \
-jedem Dokument vorkommen, z. B. die eigene Hochschule oder das Gründungszentrum. \
-Sie werden immer ersetzt, auch wenn die lokale KI sie übersieht (das kommt vor: \
-die KI findet nicht bei jedem Durchgang dasselbe). Vorbelegt mit CAU, ZfE und \
-WTSH, änderbar unter „Liste bearbeiten …“.
 
 • Mehrere Dateien zu einem Antrag (Vorhabenbeschreibung, Lebensläufe, \
 Finanzplan): bei der zweiten und jeder weiteren Datei unter „Gehört das \
@@ -548,12 +542,6 @@ class _AnonymisiererOberflaeche:
         self.lm_status = self._umbruch(ctk.CTkLabel(leiste, text="", font=self.f_klein,
                                                     text_color=SEITENLEISTE_TEXT, justify="left", anchor="w"))
         self.lm_status.pack(padx=20, pady=(6, 0), fill="x")
-
-        abschnitt("IMMER ERSETZEN")
-        ctk.CTkLabel(leiste, text="Begriffe, die in jedem Dokument\nersetzt werden (z. B. Hochschule).",
-                     font=self.f_klein, text_color=SEITENLEISTE_HINWEIS, justify="left").pack(padx=20, anchor="w")
-        self._knopf(leiste, "Liste bearbeiten …", self._liste_bearbeiten,
-                    art="leiste").pack(padx=20, pady=(6, 0), fill="x")
 
         abschnitt("SCHRIFTGRÖSSE")
         zeile = ctk.CTkFrame(leiste, fg_color="transparent")
@@ -876,46 +864,6 @@ class _AnonymisiererOberflaeche:
         speichere_config({"lm_studio_url": self.lm_url.get().strip(),
                           "lm_studio_model": self.lm_modell.get().strip()})
 
-    def _liste_immer_ersetzen(self):
-        """Zeilen der Liste "Immer ersetzen" (Standard: Hochschule, ZfE, WTSH)."""
-        zeilen = self._config.get("immer_ersetzen")
-        return list(zeilen) if isinstance(zeilen, list) else list(kern.IMMER_ERSETZEN_STANDARD)
-
-    def _liste_bearbeiten(self):
-        fenster = ctk.CTkToplevel(self)
-        fenster.title("Immer ersetzen")
-        fenster.geometry("620x520")
-        fenster.transient(self)
-        ctk.CTkLabel(fenster, text="Diese Begriffe werden in jedem Dokument ersetzt, in dem sie vorkommen – "
-                                   "auch wenn die lokale KI sie übersieht. Ein Begriff pro Zeile; "
-                                   "„Ort:“ oder „Person:“ davor legt die Art fest.",
-                     font=self.f_klein, text_color=FARBE_TEXT, justify="left", wraplength=580,
-                     anchor="w").pack(fill="x", padx=16, pady=(14, 6))
-        feld = ctk.CTkTextbox(fenster, font=self.f_normal, wrap="none", border_width=1)
-        feld.pack(fill="both", expand=True, padx=16)
-        feld.insert("1.0", "\n".join(self._liste_immer_ersetzen()))
-        unten = ctk.CTkFrame(fenster, fg_color="transparent")
-        unten.pack(fill="x", padx=16, pady=12)
-
-        def speichern():
-            zeilen = [z.rstrip() for z in feld.get("1.0", "end-1c").split("\n")]
-            self._config["immer_ersetzen"] = zeilen
-            speichere_config({"immer_ersetzen": zeilen})
-            self._melde(f"Liste „Immer ersetzen“ gespeichert ({len(kern.lies_liste(zeilen))} Begriffe). "
-                        f"Gilt ab dem nächsten „Dokument prüfen“.", "gut")
-            fenster.destroy()
-
-        def standard():
-            feld.delete("1.0", "end")
-            feld.insert("1.0", "\n".join(kern.IMMER_ERSETZEN_STANDARD))
-
-        self._knopf(unten, "Speichern", speichern).pack(side="right")
-        self._knopf(unten, "Abbrechen", fenster.destroy, art="neben").pack(side="right", padx=8)
-        self._knopf(unten, "Standard wiederherstellen", standard, art="neben").pack(side="left")
-        fenster.after(100, fenster.grab_set)
-        feld.focus_set()
-        self._liste_fenster = fenster
-
     def _schluessel_ordner_oeffnen(self):
         os.makedirs(SCHLUESSEL_ORDNER, exist_ok=True)
         if not oeffne_im_dateimanager(SCHLUESSEL_ORDNER):
@@ -1112,7 +1060,6 @@ class _AnonymisiererOberflaeche:
             speichere_config({"lm_studio_freigabe": llm.lm_studio.basis_url(url)})
 
         pfad = self._datei_pfad
-        immer_ersetzen = self._liste_immer_ersetzen()
         mit_idee = "IDEE" in typen
         mit_namen = any(t in kern.NAMEN_TYPEN for t in typen)
         idee_stufe = self._idee_stufe()
@@ -1189,9 +1136,7 @@ class _AnonymisiererOberflaeche:
                     if self._abbruch.is_set():
                         hinweise.append("Die Suche wurde abgebrochen. Die Liste ist unvollständig.")
 
-            # Liste "Immer ersetzen" vor der KI: ihr Typ gewinnt
-            liste = kern.eintraege_aus_liste(immer_ersetzen, text, typen)
-            eintraege = kern.fuehre_zusammen(regel, liste, ki)
+            eintraege = kern.fuehre_zusammen(regel, ki)
             if mit_idee:
                 # Selten genannte Firmen im Abschnitt Wettbewerb: bleiben lesbar
                 eintraege = kern.wettbewerber_im_vergleich(eintraege, text)

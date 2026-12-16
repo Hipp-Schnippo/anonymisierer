@@ -237,15 +237,10 @@ Streng genommen Pseudonymisierung.
     Standardschrift nicht kennt, werden zu Leerzeichen/Bindestrich statt „?“.
 - **Zweiter Lauf desselben Antrags (Version 1.6, 16.12.2026):** Mit 1.5
   waren Projektname, Social-Media-Name, Dateiname und die Fehltreffer
-  erledigt, Team/Finanzen wieder lesbar. Neu aufgefallen: Das Modell findet
-  nicht jedes Mal dasselbe (Hochschule, Gründungszentrum, Landesförderer
-  blieben diesmal stehen), Wettbewerber wurden als Firma ersetzt, IDEE-Stellen
-  schlossen Zwischenüberschriften ein. Änderungen:
-  - **Liste „Immer ersetzen“** (`IMMER_ERSETZEN_STANDARD`, `lies_liste`,
-    `eintraege_aus_liste`, Einstellung `immer_ersetzen`, Fenster „Liste
-    bearbeiten …“): feste Begriffe ohne KI, Quelle „liste“, gewinnt vor der
-    KI. Vorgabe: CAU, ZfE, WTSH samt Langformen, Ort Kiel. Ganze Wörter
-    („Kieler“ bleibt).
+  erledigt, Team/Finanzen wieder lesbar. Neu aufgefallen: Wettbewerber
+  wurden als Firma ersetzt, IDEE-Stellen schlossen Zwischenüberschriften ein.
+  (Hochschule und Landesförderer standen noch da: von Henrik bewusst
+  abgewählt, kein Fehler.) Änderungen:
   - **Wettbewerber:** Meldet das Modell einen Namen mal als Wettbewerber, mal
     als Firma, entscheidet die Häufigkeit (`WETTBEWERBER_HOECHSTENS` = 3):
     selten → ohne Häkchen, „Wettbewerber? bitte prüfen“; oft (eigenes
@@ -265,6 +260,11 @@ Streng genommen Pseudonymisierung.
     Teil lesbar; Nutzen-Sätze wurden manchmal ersetzt; Lebenslauf-Details
     (Orte, Schulen) erkennt das Modell nicht sicher. Ungetestet mit dem
     echten Modell.
+  - Version 1.6 hatte zusätzlich eine feste Liste „Immer ersetzen“ (Hochschule,
+    Gründungszentrum, Landesförderer). **Mit Version 1.7 wieder entfernt,
+    Henriks Entscheidung (16.12.2026):** Hochschule und Landesförderer nimmt er
+    bewusst selbst heraus (Häkchen weg); der Bezug zum Standort darf stehen
+    bleiben. Was die KI findet, steht wie bisher als Vorschlag in der Liste.
 
 ## Stolperfallen
 - **`except`/`lambda`-Falle** (behoben beim Import, Dezember 2026): Fehler der

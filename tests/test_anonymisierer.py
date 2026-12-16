@@ -1445,12 +1445,12 @@ class NachschaerfungTests(unittest.TestCase):
              kern.Eintrag("Imkerei Honigtau GmbH", "FIRMA", quelle="ki"),  # Partner, nicht im Wettbewerb
              kern.Eintrag("Stockwaage Nord", "FIRMA", quelle="ki"),
              kern.Eintrag("Schwarmalarm AG", "FIRMA", quelle="ki"),       # auch in der Finanzplanung
-             kern.Eintrag("Pulsar AG", "FIRMA", quelle="liste")]          # Liste: unveraendert
+             kern.Eintrag("Pulsar AG", "FIRMA", quelle="manuell")]        # von Hand: unveraendert
         kern.wettbewerber_im_vergleich(e, text)
         self.assertEqual([(x.aktiv, x.quelle) for x in e],
                          [(True, "ki"), (True, "ki"), (True, "ki"),
                           (False, "wettbewerber_pruefen"), (False, "wettbewerber_pruefen"),
-                          (True, "liste")])
+                          (True, "manuell")])
         # Kurzform "Schwarmalarm" bleibt wie der Wettbewerber stehen
         e = kern.leite_schreibweisen_ab(e, text)
         self.assertIn(("Schwarmalarm", False, "wettbewerber_pruefen"),
@@ -1501,31 +1501,4 @@ class NachschaerfungTests(unittest.TestCase):
         e = [kern.Eintrag("Wir hörten zuerst am Flugloch mit", "IDEE", quelle="ki")]
         kern.ideen_ausserhalb_nur_vorschlagen(e, text)
         self.assertEqual((e[0].aktiv, e[0].quelle), (False, "ki_vorschlag"))
-
-    def test_liste_immer_ersetzen(self):
-        zeilen = ["# Kommentar", "", "Förderzentrum Nord", "FZN", "Ort: Hafenstadt",
-                  "Person: Erika Beispiel", "Begriff: Bienen-Box", "fzn", "Unbekannt: Name mit Doppelpunkt"]
-        self.assertEqual(kern.lies_liste(zeilen), [
-            ("Förderzentrum Nord", "FIRMA"), ("FZN", "FIRMA"), ("Hafenstadt", "ORT"),
-            ("Erika Beispiel", "PERSON"), ("Bienen-Box", "BEGRIFF"),
-            ("Unbekannt: Name mit Doppelpunkt", "FIRMA")])
-        text = ("Beraten vom Förderzentrum Nord (FZN) in Hafenstadt. Die Hafenstädter Bienen-Box "
-                "nutzt FZNplus nicht.")
-        e = kern.eintraege_aus_liste(zeilen, text, ["FIRMA", "ORT", "BEGRIFF"])
-        self.assertEqual([(x.text, x.typ, x.quelle) for x in e], [
-            ("Förderzentrum Nord", "FIRMA", "liste"), ("FZN", "FIRMA", "liste"),
-            ("Hafenstadt", "ORT", "liste"), ("Bienen-Box", "BEGRIFF", "liste")])
-        anonym = self._ersetzt(e, text)
-        self.assertNotIn("Förderzentrum", anonym)
-        self.assertIn("Hafenstädter", anonym)          # nur ganze Woerter
-        self.assertIn("FZNplus", anonym)
-        self.assertIn("liste", kern.QUELLE_ANZEIGE)
-        # Die Liste gewinnt gegen eine Meldung der KI als Wettbewerber
-        ki = [kern.Eintrag("FZN", "FIRMA", quelle="wettbewerber", aktiv=False)]
-        self.assertEqual([(x.text, x.aktiv) for x in kern.fuehre_zusammen([], e, ki)][1], ("FZN", True))
-
-    def test_standardliste_trifft_nur_ganze_namen(self):
-        e = kern.eintraege_aus_liste(kern.IMMER_ERSETZEN_STANDARD,
-                                     "Die Kieler Woche ist ein Fest. Because of the cause.", None)
-        self.assertEqual(e, [])
 
