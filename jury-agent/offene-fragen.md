@@ -41,8 +41,9 @@
   (`SKILL.md`, „Datenlage prüfen“).
 - Programmdatei Gründungsstipendium um Handbuch S. 10, 14, 44 und
   Richtlinie Nr. 7.2 ergänzt.
-- Eigener Firmenname des Teams im Klartext führt zum Abbruch (Empfehlung,
-  Entscheidung des Beraters steht aus).
+- Eigener Firmen-, Produkt- oder Markenname, Handle oder Website des
+  Teams im Klartext führt zum Abbruch (Entscheidung des Beraters,
+  16.12.2026). → Schritt 0 in `SKILL.md`, Projektanweisung.
 
 ## Noch offen
 - Originale im Projektwissen seit 16.12.2026 und mit den Programmdateien
