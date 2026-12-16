@@ -1154,3 +1154,95 @@ def ki_hinweis(eintraege=None):
     if any(e.typ == "IDEE" and e.aktiv and e.platzhalter for e in (eintraege or [])):
         return KI_HINWEIS + KI_HINWEIS_IDEE
     return KI_HINWEIS
+
+
+# ============================================================
+# Anhaenge erkennen (Absichtserklaerungen, Partnerbriefe, Scans)
+# ============================================================
+# Anhaenge zu einem Antrag (Letter of Intent, Unterstuetzungsschreiben ...)
+# tragen Briefkopf, Logo und Unterschrift des Partners. Namen darin werden
+# ersetzt, aber Briefkopf und Unterschrift verraten oft trotzdem, wer es
+# ist. Deshalb schlaegt das Programm vor, solche Seiten ganz herauszunehmen.
+# Erkennung nach festen Regeln (Ueberschrift oben auf der Seite), nicht per KI.
+
+ANHANG_ARTEN = (
+    (r"letter\s+of\s+intent|\bLOI\b|absichtserkl", "Absichtserklärung"),
+    (r"letter\s+of\s+(support|interest|recommendation)|interessens?bekundung|"
+     r"unterst(ü|ue)tzungs(schreiben|erkl)", "Unterstützungsschreiben"),
+    (r"kooperations(erkl|vereinbarung|zusage|vertrag|bereitschaft)|"
+     r"absichts(vereinbarung|bekundung)|memorandum\s+of\s+understanding", "Kooperationserklärung"),
+    (r"empfehlungsschreiben|referenzschreiben|gutachterliche\s+stellungnahme", "Empfehlungsschreiben"),
+    (r"^\s*(anlage|anhang)\b\s*[\dIVX]*\s*[:.\-–]?", "Anlage"),
+)
+_ANREDE = re.compile(r"sehr\s+geehrte|\bdear\b|liebe[rs]?\s", re.IGNORECASE)
+_GRUSS = re.compile(r"(mit\s+)?freundliche[nm]?\s+gr(ü|ue)(ß|ss)|beste\s+gr(ü|ue)(ß|ss)|"
+                    r"\bregards\b|\bsincerely\b|unterschrift|\bgez\.", re.IGNORECASE)
+# So viele Zeilen oben auf der Seite gelten als Ueberschrift/Briefkopf.
+ANHANG_KOPF_ZEILEN = 8
+
+
+# Kleine Woerter, die einen Satz im Fliesstext verraten (keine Ueberschrift)
+_SATZ_WOERTER = re.compile(r"\b(liegen|liegt|lagen|werden|wird|wurde|wurden|haben|hat|hatte|sind|ist|"
+                           r"war|waren|kann|koennen|können|soll|sollen|we|have|has|is|are|was|were)\b",
+                           re.IGNORECASE)
+_BETREFF = re.compile(r"^(betreff|betr\.|subject|re|thema)\s*:\s*", re.IGNORECASE)
+
+
+def _anhang_art(text):
+    """Art des Anhangs nach der Ueberschrift oben auf der Seite: Das
+    Stichwort muss eine Zeile beginnen (evtl. nach "Betreff:"), und die Zeile
+    muss kurz sein -- ein Satz im Fliesstext ("Absichtserklaerungen liegen
+    von drei Partnern vor und werden ...") zaehlt nicht."""
+    zeilen = [z.strip() for z in text.splitlines() if z.strip()][:ANHANG_KOPF_ZEILEN]
+    for muster, art in ANHANG_ARTEN:
+        for z in zeilen:
+            z = _BETREFF.sub("", z)
+            if len(z.split()) <= 10 and not _SATZ_WOERTER.search(z) and re.match(r"\W*(" + muster + ")", z, re.IGNORECASE):
+                return art
+    if _ANREDE.search(text) and _GRUSS.search(text):
+        return "Brief / Partnerzuschrift"
+    return None
+
+
+def erkenne_anhaenge(seiten_texte, scan_seiten=()):
+    """Seiten, die wie ein Anhang aussehen. seiten_texte: Text je Seite (ab 0),
+    scan_seiten: Nummern eingescannter Seiten. Gibt eine Liste von dicts
+    zurueck: {"seiten": [nr, ...], "art": str, "vorschau": str,
+    "vorschlag": bool}. vorschlag=True heisst: Haken ist vorab gesetzt
+    ("im Zweifel raus"). Nur eine allgemeine Ueberschrift ("Anlage 3") ohne
+    Gruss/Unterschrift wird bloss angeboten -- das kann auch der Lebenslauf
+    oder der Finanzplan sein."""
+    scan_seiten = set(scan_seiten)
+    gesamt = len(seiten_texte)
+    # Ist die Haelfte oder mehr eingescannt, ist es der Antrag selbst.
+    scans_sind_anhang = gesamt > 1 and len(scan_seiten) < gesamt / 2
+    ergebnis = []
+    for nr, text in enumerate(seiten_texte):
+        art = _anhang_art(text)
+        if nr == 0 and gesamt > 1 and art in ("Brief / Partnerzuschrift", "Anlage"):
+            art = None   # erste Seite: Anschreiben/Deckblatt des Antrags selbst
+        vorige = ergebnis[-1] if ergebnis and ergebnis[-1]["seiten"][-1] == nr - 1 else None
+        if art is None and nr in scan_seiten and scans_sind_anhang:
+            art = "eingescannte Seite"
+        if art is None and vorige is not None and vorige["art"] != "Anlage" \
+                and _GRUSS.search(text) and not _ANREDE.search(text):
+            vorige["seiten"].append(nr)   # zweite Seite eines Briefs
+            vorige["vorschlag"] = True
+            continue
+        if art is None:
+            continue
+        if vorige is not None and art == vorige["art"] == "eingescannte Seite":
+            vorige["seiten"].append(nr)
+            continue
+        erste = next((z.strip() for z in text.splitlines() if z.strip()), "")
+        ergebnis.append({"seiten": [nr], "art": art,
+                         "vorschau": erste if len(erste) <= 70 else erste[:68] + "…",
+                         "vorschlag": art != "Anlage" or bool(_GRUSS.search(text))})
+    return ergebnis
+
+
+def anhang_vermerk(art, anzahl_seiten=1):
+    """Text, der an der Stelle einer herausgenommenen Seite steht. Enthaelt
+    nur die Art, nie Inhalt der Seite."""
+    seiten = "1 Seite" if anzahl_seiten == 1 else f"{anzahl_seiten} Seiten"
+    return f"[Anlage entfernt: {art}, {seiten}]"

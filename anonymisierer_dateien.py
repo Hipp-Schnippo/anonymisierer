@@ -31,6 +31,7 @@ class _TextDokument:
         self.pfad = pfad
         self.hinweise = []
         self.bilder = 0
+        self.anhaenge = []
         with open(pfad, "rb") as f:
             roh = f.read()
         # utf-8-sig entfernt ein evtl. vorhandenes BOM; Windows-Altbestand
@@ -40,7 +41,7 @@ class _TextDokument:
         except UnicodeDecodeError:
             self.text = roh.decode("cp1252", errors="replace")
 
-    def schreibe(self, pfad_aus, ersetzer, bereinigen=True, bilder_entfernen=True):
+    def schreibe(self, pfad_aus, ersetzer, bereinigen=True, bilder_entfernen=True, seiten_entfernen=None):
         with open(pfad_aus, "w", encoding="utf-8", newline="") as f:
             f.write(ersetzer.auf_text(self.text))
         return {}
@@ -54,9 +55,12 @@ class _WordDokument:
         self.hinweise = []
         self.text = modul.lies_docx_text(pfad)
         self.bilder = modul.zaehle_bilder(pfad)
+        from anonymisierer_kern import erkenne_anhaenge
+        self.anhaenge = erkenne_anhaenge(modul.lies_docx_seiten(pfad))
 
-    def schreibe(self, pfad_aus, ersetzer, bereinigen=True, bilder_entfernen=True):
-        return self._modul.verarbeite_docx(self.pfad, pfad_aus, ersetzer, bereinigen, bilder_entfernen)
+    def schreibe(self, pfad_aus, ersetzer, bereinigen=True, bilder_entfernen=True, seiten_entfernen=None):
+        return self._modul.verarbeite_docx(self.pfad, pfad_aus, ersetzer, bereinigen, bilder_entfernen,
+                                           seiten_entfernen)
 
 
 class _ExcelDokument:
@@ -67,8 +71,9 @@ class _ExcelDokument:
         self.hinweise = []
         self.text = modul.lies_xlsx_text(pfad)
         self.bilder = modul.zaehle_bilder(pfad)
+        self.anhaenge = []
 
-    def schreibe(self, pfad_aus, ersetzer, bereinigen=True, bilder_entfernen=True):
+    def schreibe(self, pfad_aus, ersetzer, bereinigen=True, bilder_entfernen=True, seiten_entfernen=None):
         return self._modul.verarbeite_xlsx(self.pfad, pfad_aus, ersetzer, bereinigen, bilder_entfernen)
 
 

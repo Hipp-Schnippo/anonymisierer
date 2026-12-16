@@ -88,7 +88,7 @@ SEITENLEISTE_TEXT = "#FFFFFF"
 SEITENLEISTE_HINWEIS = "#D0D0D0"
 
 # Versionsnummer: steht im Namen der zip am Release (exe-bauen.yml liest sie hier aus).
-VERSION = "1.3"
+VERSION = "1.4"
 
 SCHRIFT = 14          # Grundgroesse; ueber "Schrift groesser/kleiner" skalierbar
 SCHRIFT_KLEIN = 13
@@ -209,7 +209,11 @@ SO GEHT ES
 Das kann einige Minuten dauern, bei einem langen Antrag mit Häkchen „Geschäftsidee“ \
 deutlich länger (die lokale KI liest ihn dann zweimal).
 3. Die Liste durchsehen. Häkchen entfernen, wenn etwas stehen bleiben soll. \
-Fehlt etwas? Unten eintragen und „Hinzufügen“ anklicken.
+Fehlt etwas? Unten eintragen und „Hinzufügen“ anklicken. Ganz oben stehen \
+Seiten, die wie ein Anhang aussehen (Absichtserklärung, Letter of Intent, \
+Partnerbrief, eingescannte Seite). Mit Häkchen wird die ganze Seite \
+herausgenommen, weil Briefkopf, Logo und Unterschrift den Partner auch ohne \
+Namen verraten.
 4. „Anonymisierte Datei erstellen“ anklicken. Die neue Datei liegt neben dem \
 Original und hat „_anonym“ im Namen.
 5. Die anonymisierte Datei in die KI geben. Tipp: mit „Hinweis für die KI kopieren“ \
@@ -231,7 +235,9 @@ Für Anträge (z. B. EXIST, Gründungsstipendium) gibt es zusätzlich das Häkch
 weitergeben. Ohne Schlüssel kann die Antwort nicht zurückübersetzt werden.
 
 • Bilder (Logos, Unterschriften, Stempel) werden entfernt, wenn das Häkchen \
-gesetzt ist. Eingescannte Seiten werden per Texterkennung gelesen; das Scan-Bild \
+„Bilder und Unterschriften entfernen“ gesetzt ist. Im PDF gilt das auch für \
+Unterschriften und Logos, die als Zeichnung in der Datei stehen. Tabellen \
+bleiben, ihr Text wird wie der übrige Text anonymisiert. Eingescannte Seiten werden per Texterkennung gelesen; das Scan-Bild \
 wird immer entfernt.
 
 • In PDF-Dateien wird die Schrift durch eine Standardschrift ersetzt. \
@@ -646,7 +652,7 @@ class _AnonymisiererOberflaeche:
             haken.grid(row=i // 2, column=i % 2, sticky="w", padx=(0, 30), pady=5)
             self._kategorien.append((typen, var))
         # Zwei Spalten statt drei: passt auch bei vergroesserter Schrift.
-        haken, self.var_bilder = self._haken(gitter, "Bilder entfernen (Logos, Unterschriften)", True)
+        haken, self.var_bilder = self._haken(gitter, "Bilder und Unterschriften entfernen (Logos, Stempel)", True)
         haken.grid(row=len(kern.KATEGORIEN) // 2, column=len(kern.KATEGORIEN) % 2, sticky="w",
                    padx=(0, 30), pady=5)
 
@@ -1135,6 +1141,7 @@ class _AnonymisiererOberflaeche:
             kind.destroy()
         self._zeilen = []
         self._eintraege = []
+        self._anhang_zeilen = []
         self._aktiv(self.btn_erstellen, False)
         self._aktiv(self.btn_zur_liste, False)
 
@@ -1142,14 +1149,20 @@ class _AnonymisiererOberflaeche:
         self._dokument = dokument
         self._pruef_hinweise = hinweise
         self._leere_liste()
+        anhaenge = getattr(dokument, "anhaenge", [])
+        if anhaenge:
+            self._anhaenge_zeigen(anhaenge)
         for e in eintraege:
             self._zeile_hinzufuegen(e)
         text = (f"{len(eintraege)} Vorschläge. Alles mit Häkchen wird ersetzt. Bitte durchsehen – "
                 f"das Programm findet nicht immer alles.")
+        if anhaenge:
+            text += (f" Oben: {len(anhaenge)} Seite(n), die wie ein Anhang aussehen (z. B. "
+                     f"Absichtserklärung). Mit Häkchen wird die ganze Seite herausgenommen.")
         if hinweise:
             text += "\n⚠  " + "\n⚠  ".join(hinweise)
         self.lbl_liste.configure(text=text, text_color=FARBE_WARNUNG if hinweise else FARBE_HINWEIS)
-        self._aktiv(self.btn_erstellen, bool(self._zeilen))
+        self._aktiv(self.btn_erstellen, bool(self._zeilen or self._anhang_zeilen))
         self._aktiv(self.btn_zur_liste, True)
         self._zeige_seite(1)
         if hinweise:
@@ -1158,6 +1171,34 @@ class _AnonymisiererOberflaeche:
             self._melde("Prüfung fertig. Bitte die Liste durchsehen, dann „Anonymisierte Datei erstellen“.", "gut")
         else:
             self._melde("Nichts gefunden. Sie können Begriffe von Hand hinzufügen.", "warnung")
+
+    def _anhaenge_zeigen(self, anhaenge):
+        """Oben in der Liste: Seiten, die wie ein Anhang aussehen
+        (Absichtserklaerung, Partnerbrief, Scan). Briefkopf, Logo und
+        Unterschrift verraten den Partner auch ohne Namen -- deshalb ist
+        "ganze Seite herausnehmen" bei Briefen vorab angehakt."""
+        ctk.CTkLabel(self.liste, text="Anhänge und Briefe – ganze Seite herausnehmen?",
+                     font=self.f_fett, text_color=FARBE_TEXT, anchor="w").pack(fill="x", padx=6, pady=(4, 2))
+        for anhang in anhaenge:
+            nummern = [n + 1 for n in anhang["seiten"]]
+            seiten = (f"Seite {nummern[0]}" if len(nummern) == 1
+                      else f"Seiten {nummern[0]}–{nummern[-1]}")
+            zeile = ctk.CTkFrame(self.liste, fg_color="transparent")
+            zeile.pack(fill="x", padx=6, pady=2)
+            haken, var = self._haken(zeile, f"{seiten} herausnehmen", anhang["vorschlag"])
+            haken.pack(side="left", padx=(4, 8))
+            vorschau = f"{anhang['art']}  ·  „{anhang['vorschau']}“" if anhang["vorschau"] else anhang["art"]
+            ctk.CTkLabel(zeile, text=vorschau, font=self.f_klein, text_color=FARBE_HINWEIS,
+                         anchor="w").pack(side="left", fill="x", expand=True)
+            self._anhang_zeilen.append((anhang, var))
+        ctk.CTkFrame(self.liste, height=2, fg_color=FARBE_RAHMEN).pack(fill="x", padx=6, pady=(6, 6))
+        ctk.CTkLabel(self.liste, text="Begriffe", font=self.f_fett, text_color=FARBE_TEXT,
+                     anchor="w").pack(fill="x", padx=6, pady=(0, 2))
+
+    def _seiten_entfernen(self):
+        """{Seitennummer: Art} aller angehakten Anhaenge."""
+        return {nr: anhang["art"] for anhang, var in self._anhang_zeilen if var.get()
+                for nr in anhang["seiten"]}
 
     def _zeile_hinzufuegen(self, eintrag):
         zeile = ctk.CTkFrame(self.liste, fg_color="transparent")
@@ -1219,7 +1260,7 @@ class _AnonymisiererOberflaeche:
         self._melde(f"„{begriff}“ hinzugefügt ({eintrag.anzahl}× im Dokument).", "gut")
 
     def _erstellen(self):
-        if self._dokument is None or not self._zeilen:
+        if self._dokument is None or not (self._zeilen or self._anhang_zeilen):
             return
         nach_anzeige = {v: k for k, v in kern.TYPEN.items()}
         for eintrag, var, menue, feld in self._zeilen:
@@ -1228,7 +1269,8 @@ class _AnonymisiererOberflaeche:
             eintrag.platzhalter = ""
             if feld is not None:
                 eintrag.umschreibung = kern.bereinige_umschreibung(feld.get())
-        if not any(e.aktiv for e in self._eintraege):
+        seiten_weg = self._seiten_entfernen()
+        if not any(e.aktiv for e in self._eintraege) and not seiten_weg:
             self._melde("Es ist nichts angehakt. Bitte mindestens einen Begriff auswählen.", "warnung")
             return
 
@@ -1261,7 +1303,8 @@ class _AnonymisiererOberflaeche:
                 schluessel_pfad = kern.speichere_schluessel(os.path.join(SCHLUESSEL_ORDNER, name),
                                                             eintraege, dokument.pfad)
 
-            statistik = dokument.schreibe(ziel, ersetzer, bereinigen=True, bilder_entfernen=bilder_weg)
+            statistik = dokument.schreibe(ziel, ersetzer, bereinigen=True, bilder_entfernen=bilder_weg,
+                                          seiten_entfernen=seiten_weg)
 
             # Kontrolle an der FERTIGEN Datei: neu einlesen und nach den
             # Originalbegriffen suchen.
@@ -1283,7 +1326,7 @@ class _AnonymisiererOberflaeche:
             if mit_idee and not bilder_weg and dokument.bilder:
                 alle_hinweise.append("Die Abbildungen sind noch in der Datei. Skizzen, Fotos des Prototyps "
                                      "oder Diagramme können die Geschäftsidee zeigen. Im Zweifel mit Häkchen "
-                                     "„Bilder entfernen“ neu erstellen.")
+                                     "„Bilder und Unterschriften entfernen“ neu erstellen.")
             if aehnlich:
                 woerter = ", ".join(f"„{w}“ (wie „{b}“)" for w, b, _ in aehnlich[:8])
                 alle_hinweise.insert(0, f"Ähnliche Schreibweise eines ersetzten Begriffs gefunden, "
@@ -1307,6 +1350,12 @@ class _AnonymisiererOberflaeche:
             zeilen.append("✓  Kontrolle: Kein angehakter Begriff steht mehr in der fertigen Datei.")
         zeilen.append(f"Datei:  {ziel}")
         zeilen.append(f"Schlüssel (bleibt auf diesem Rechner):  {os.path.basename(schluessel_pfad)}")
+        if statistik.get("seiten_entfernt"):
+            zeilen.append(f"{statistik['seiten_entfernt']} Seite(n) mit Anhängen herausgenommen "
+                          f"(dort steht jetzt „[Anlage entfernt: …]“).")
+        if statistik.get("zeichnungen_entfernt"):
+            zeilen.append(f"{statistik['zeichnungen_entfernt']} gezeichnete Form(en) entfernt "
+                          f"(z. B. Unterschrift oder Logo als Zeichnung).")
         if statistik.get("bilder_entfernt"):
             zeilen.append(f"{statistik['bilder_entfernt']} Bild(er) entfernt.")
         elif dokument.bilder and not bilder_weg:

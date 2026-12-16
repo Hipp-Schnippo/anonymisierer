@@ -21,7 +21,7 @@ import zipfile
 
 from lxml import etree
 
-from anonymisierer_kern import ersetze_in_segmenten
+from anonymisierer_kern import anhang_vermerk, ersetze_in_segmenten
 
 W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
 R = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
@@ -103,7 +103,109 @@ def lies_docx_text(pfad):
                 text = _absatz_text(absatz)
                 if text.strip():
                     zeilen.append(text)
+        # Beschriftungen in Diagrammen und SmartArt: dort koennen auch Namen
+        # stehen (Achsen, Legende, Organigramm). Zahlen werden nicht gebraucht.
+        for name in sorted(archiv.namelist()):
+            if not re.match(r"word/(charts|diagrams)/[^/]+\.xml$", name):
+                continue
+            try:
+                wurzel = etree.fromstring(archiv.read(name))
+            except etree.XMLSyntaxError:
+                continue
+            for el in wurzel.iter():
+                if not isinstance(el.tag, str) or etree.QName(el).localname not in ("t", "v"):
+                    continue
+                text = (el.text or "").strip()
+                if text and re.search(r"[^\W\d_]", text) and text not in zeilen[-1:]:
+                    zeilen.append(text)
     return "\n".join(zeilen)
+
+
+# ---------- Seiten (fuer Anhaenge) ----------
+
+def _seitenwechsel(absatz):
+    """None, "davor" oder "danach": ob mit/nach diesem Absatz eine neue Seite
+    beginnt. Word speichert, wo es beim letzten Speichern umgebrochen hat
+    (lastRenderedPageBreak); dazu harte Seitenumbrueche und Abschnitte."""
+    ppr = absatz.find(_w("pPr"))
+    if ppr is not None:
+        vorher = ppr.find(_w("pageBreakBefore"))
+        if vorher is not None and vorher.get(_w("val"), "1") not in ("0", "false"):
+            return "davor"
+    text_vorher = ""
+    for el in absatz.iter():
+        if el.tag in TEXT_TAGS:
+            text_vorher += el.text or ""
+        elif el.tag == _w("lastRenderedPageBreak") or (el.tag == _w("br") and el.get(_w("type")) == "page"):
+            return "davor" if not text_vorher.strip() else "danach"
+    if ppr is not None and ppr.find(_w("sectPr")) is not None:
+        return "danach"
+    return None
+
+
+def _seiten_bloecke(wurzel):
+    """Die Bloecke (Absaetze, Tabellen) des Haupttexts, nach Seiten geordnet."""
+    koerper = wurzel.find(_w("body"))
+    seiten = [[]]
+    if koerper is None:
+        return seiten
+    for block in koerper:
+        if block.tag == _w("sectPr"):
+            continue
+        wechsel = _seitenwechsel(block) if block.tag == _w("p") else None
+        if wechsel == "davor" and seiten[-1]:
+            seiten.append([])
+        seiten[-1].append(block)
+        if wechsel == "danach":
+            seiten.append([])
+    return [s for s in seiten if s] or [[]]
+
+
+def _block_text(block):
+    absaetze = [block] if block.tag == _w("p") else list(block.iter(_w("p")))
+    return "\n".join(t for t in (_absatz_text(a) for a in absaetze) if t.strip())
+
+
+def lies_docx_seiten(pfad):
+    """Text des Haupttexts je Seite (ungefaehr: so, wie Word zuletzt
+    umgebrochen hat). Kopf-/Fusszeilen gehoeren zu keiner Seite."""
+    with _oeffne(pfad) as archiv:
+        wurzel = etree.fromstring(archiv.read("word/document.xml"))
+    return ["\n".join(t for t in (_block_text(b) for b in bloecke) if t)
+            for bloecke in _seiten_bloecke(wurzel)]
+
+
+def _entferne_seiten(wurzel, seiten_entfernen):
+    """Bloecke der gewaehlten Seiten entfernen; an die Stelle jeder
+    zusammenhaengenden Gruppe tritt ein Absatz mit dem Vermerk."""
+    n = 0
+    seiten = _seiten_bloecke(wurzel)
+    nr = 0
+    while nr < len(seiten):
+        if nr not in seiten_entfernen:
+            nr += 1
+            continue
+        art, anfang = seiten_entfernen[nr], nr
+        while nr + 1 < len(seiten) and seiten_entfernen.get(nr + 1) == art:
+            nr += 1
+        bloecke = [b for s in seiten[anfang:nr + 1] for b in s]
+        vermerk = etree.Element(_w("p"))
+        lauf = etree.SubElement(vermerk, _w("r"))
+        t = etree.SubElement(lauf, _w("t"))
+        t.text = anhang_vermerk(art, nr - anfang + 1)
+        bloecke[0].addprevious(vermerk)
+        for block in bloecke:
+            ppr = block.find(_w("pPr"))
+            if ppr is not None and ppr.find(_w("sectPr")) is not None:
+                # Abschnittsende (Seitenformat, Kopfzeilen) behalten, Inhalt weg
+                for kind in list(block):
+                    if kind is not ppr:
+                        block.remove(kind)
+            else:
+                block.getparent().remove(block)
+        n += nr - anfang + 1
+        nr += 1
+    return n
 
 
 def zaehle_bilder(pfad):
@@ -180,6 +282,13 @@ def _entferne_bilder(wurzel):
         if ist_bild and not hat_text:
             el.getparent().remove(el)
             n += 1
+    # Freihand-Zeichnungen (Unterschrift mit Stift/Finger, "Freihand" in
+    # Word): stehen als contentPart, nicht als Bild
+    for el in list(wurzel.iter()):
+        if isinstance(el.tag, str) and etree.QName(el).localname == "contentPart" \
+                and el.getparent() is not None:
+            el.getparent().remove(el)
+            n += 1
     return n
 
 
@@ -244,7 +353,8 @@ def _beziehungs_ids(wurzel):
     return ids
 
 
-def verarbeite_docx(pfad_ein, pfad_aus, ersetzer, bereinigen=True, bilder_entfernen=True):
+def verarbeite_docx(pfad_ein, pfad_aus, ersetzer, bereinigen=True, bilder_entfernen=True,
+                    seiten_entfernen=None):
     """
     Schreibt eine Kopie der Word-Datei, in der alle Treffer ersetzt sind.
 
@@ -252,9 +362,12 @@ def verarbeite_docx(pfad_ein, pfad_aus, ersetzer, bereinigen=True, bilder_entfer
     Dokumenteigenschaften leeren, Bearbeiternamen neutralisieren, Vorschaubild
     entfernen. Beim Zurueckuebersetzen False -- dann wird nur Text ersetzt.
 
+    seiten_entfernen: {Seitennummer ab 0: Art} -- diese Seiten des
+    Haupttexts (Anhaenge wie Absichtserklaerungen) werden herausgenommen.
+
     Gibt ein dict mit Zahlen fuer die Ergebnisanzeige zurueck.
     """
-    statistik = {"bilder_entfernt": 0, "objekte_entfernt": 0}
+    statistik = {"bilder_entfernt": 0, "objekte_entfernt": 0, "seiten_entfernt": 0}
     with _oeffne(pfad_ein) as archiv:
         namen = archiv.namelist()
         inhalte = {n: archiv.read(n) for n in namen}
@@ -267,6 +380,9 @@ def verarbeite_docx(pfad_ein, pfad_aus, ersetzer, bereinigen=True, bilder_entfer
                 baeume[name] = etree.fromstring(inhalte[name])
             except etree.XMLSyntaxError:
                 pass   # kein lesbares XML -> unveraendert uebernehmen
+
+    if bereinigen and seiten_entfernen and "word/document.xml" in baeume:
+        statistik["seiten_entfernt"] = _entferne_seiten(baeume["word/document.xml"], seiten_entfernen)
 
     for name, wurzel in baeume.items():
         if name.startswith("word/") and name.endswith(".xml"):
@@ -332,7 +448,7 @@ def _raeume_beziehungen_auf(baeume, namen):
             if rel.get("TargetMode") == "External":
                 continue
             ziel = posixpath.normpath(posixpath.join(ordner, rel.get("Target", ""))).lstrip("/")
-            ist_medium = (re.search(r"/(media|embeddings)/", "/" + ziel) is not None
+            ist_medium = (re.search(r"/(media|embeddings|ink)/", "/" + ziel) is not None
                           or rel.get("Type", "").endswith("/aFChunk"))
             if not ist_medium:
                 continue

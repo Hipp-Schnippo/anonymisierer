@@ -170,6 +170,22 @@ Streng genommen Pseudonymisierung.
   - Ein Name, den das Modell einmal als Wettbewerber und anderswo als
     Firma/Produkt meldet, wird ersetzt (eigenes Start-up in einer
     Vergleichstabelle).
+- **Anhänge (Version 1.4):** `erkenne_anhaenge` (Kern, feste Regeln)
+  schlägt ganze Seiten zum Herausnehmen vor: kurze Überschrift oben auf
+  der Seite (Letter of Intent, Absichtserklärung, Unterstützungsschreiben,
+  Kooperationserklärung, Empfehlungsschreiben, Anlage), Brief (Anrede +
+  Gruß/Unterschrift, nicht Seite 1) oder Scan (wenn weniger als die Hälfte
+  eingescannt ist). Angehakt ist alles außer einer bloßen „Anlage“-
+  Überschrift ohne Gruß. Statt der Seite steht `[Anlage entfernt: <Art>,
+  1 Seite]`, nie Inhalt der Seite. PDF: Seite bleibt (leer + Vermerk);
+  Word: Blöcke der Seite werden entfernt, Abschnittsende bleibt.
+- **Gezeichnete Unterschriften:** PDF entfernt mit „Bilder und
+  Unterschriften entfernen“ Vektorformen mit Kurven oder mehreren schrägen
+  Strichen bis 25 % der Seitenfläche (Stift-Unterschrift, Logo, Stempel,
+  auch kleine Liniendiagramme); Tabellen und Rahmen (nur waagerecht/
+  senkrecht) bleiben. Word entfernt Freihand (`contentPart`, `word/ink/`).
+- **Diagramme und SmartArt in Word** werden mitgelesen (`a:t`, `c:v` mit
+  Buchstaben): Namen darin werden gefunden und kontrolliert.
 - **Hausnummer hinter einer ersetzten Adresse** (`[ADRESSE_1] 40`) meldet
   die Kontrollprüfung als „möglich“: Die Straße wurde dann ohne Nummer
   erkannt, oft weil die Texterkennung den Namen verstümmelt hat.
@@ -195,11 +211,13 @@ Streng genommen Pseudonymisierung.
 
 ## Offene Punkte
 - PowerPoint (Pitch-Deck) wird nicht unterstützt; Umweg: als PDF speichern.
-- SmartArt in Word (`word/diagrams/`) wird nur über das Auffangnetz
-  ersetzt und nicht gelesen: Namen darin findet nur, wer sie von Hand
-  einträgt.
-- Technische Zeichnungen aus Linien (Vektorgrafik in PDF/Word) bleiben
-  stehen, auch mit „Bilder entfernen“.
+- Technische Zeichnungen aus geraden Linien (Vektorgrafik) bleiben stehen,
+  auch mit „Bilder und Unterschriften entfernen“; in Word gilt das für alle
+  Formen ohne Bild.
+- Seiten in Word sind nur ungefähr bestimmbar (`lastRenderedPageBreak`,
+  harte Umbrüche, Abschnitte): Dokumente, die nie in Word gespeichert
+  wurden, haben oft nur eine „Seite“, Anhänge darin werden dann nicht als
+  eigene Seite erkannt.
 - Dateipfade in Verknüpfungen (z.B. `C:\Users\<Name>\...` in externen
   Excel-Bezügen) werden nicht eigens bereinigt.
 - Dauer: Mit „Geschäftsidee“ liest das Modell den Antrag zweimal. Für
