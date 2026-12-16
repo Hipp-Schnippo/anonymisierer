@@ -23,8 +23,8 @@ import re
 from urllib.parse import urlparse
 
 import lm_studio
-from anonymisierer_kern import (Eintrag, NAMEN_TYPEN, bereinige_umschreibung, normalisiere_leerraum,
-                                schluessel_fuer)
+from anonymisierer_kern import (Eintrag, NAMEN_TYPEN, WETTBEWERBER_HOECHSTENS, anzahl_im_text,
+                                bereinige_umschreibung, normalisiere_leerraum, schluessel_fuer)
 
 STANDARD_URL = lm_studio.STANDARD_URL
 
@@ -345,7 +345,7 @@ def finde_namen_mit_llm(text, url, model, typen, melde=None, abbruch=None, timeo
 
     abschnitte = teile_in_abschnitte(text)
     text_norm = schluessel_fuer(text)
-    eintraege, gesehen, fehlgeschlagen = [], {}, []
+    eintraege, gesehen, fehlgeschlagen, widerspruch = [], {}, [], set()
 
     lm_studio.pruefe_adresse(url)  # nie Dokumenttext an fremde Adressen
     for nr, abschnitt in enumerate(abschnitte, start=1):
@@ -377,12 +377,10 @@ def finde_namen_mit_llm(text, url, model, typen, melde=None, abbruch=None, timeo
             if typ not in gewuenscht or len(begriff) < 2:
                 continue
             if k in gesehen:
-                # Einmal als Wettbewerber, anderswo als eigene Firma/eigenes
-                # Produkt gemeldet (z.B. das eigene Start-up in einer
-                # Vergleichstabelle): im Zweifel ersetzen.
-                alt = eintraege[gesehen[k]]
-                if alt.quelle == "wettbewerber" and not wettbewerber:
-                    eintraege[gesehen[k]] = Eintrag(begriff, typ, quelle="ki")
+                # Einmal als Wettbewerber, anderswo als Firma/Produkt gemeldet:
+                # am Ende nach Haeufigkeit entscheiden (siehe unten).
+                if (eintraege[gesehen[k]].quelle == "wettbewerber") != wettbewerber:
+                    widerspruch.add(k)
                 continue
             if k in STOPPWOERTER or not any(z.isalpha() for z in begriff) or _GRUPPE.search(begriff):
                 continue
@@ -394,6 +392,17 @@ def finde_namen_mit_llm(text, url, model, typen, melde=None, abbruch=None, timeo
             else:
                 eintraege.append(Eintrag(begriff, typ, quelle="ki"))
 
+    # Widerspruch: Das eigene Start-up steht oft in einer Vergleichstabelle
+    # und wird dort als Wettbewerber gemeldet -- es kommt aber im ganzen
+    # Antrag vor und wird ersetzt. Ein Wettbewerber wird nur ein paarmal
+    # genannt; das Modell meldet ihn mal so, mal so (Version 1.6: so wurden
+    # alle Wettbewerber ersetzt). Er bleibt dann ohne Haekchen, gekennzeichnet.
+    for k in widerspruch:
+        e = eintraege[gesehen[k]]
+        if anzahl_im_text(text, e.text) <= WETTBEWERBER_HOECHSTENS:
+            eintraege[gesehen[k]] = Eintrag(e.text, e.typ, quelle="wettbewerber_pruefen", aktiv=False)
+        else:
+            eintraege[gesehen[k]] = Eintrag(e.text, e.typ, quelle="ki")
     return eintraege, fehlgeschlagen, len(abschnitte)
 
 

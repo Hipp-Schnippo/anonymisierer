@@ -1033,12 +1033,23 @@ class LlmTests(unittest.TestCase):
         self.assertIn("konkrete Beschreibungen des eigenen Produkts", prompt)   # Stufe "streng"
         self.assertIn("Unser Pflaster", prompt)
 
-    def test_wettbewerber_der_auch_eigene_firma_ist_wird_ersetzt(self):
-        antwort = json.dumps({"treffer": [
+    def test_widerspruch_wettbewerber_entscheidet_haeufigkeit(self):
+        # Mal als Wettbewerber, mal als Firma gemeldet (Version 1.6):
+        # selten genannt -> Wettbewerber, ohne Haekchen, "bitte prüfen"
+        for typen in (("WETTBEWERBER", "FIRMA"), ("FIRMA", "WETTBEWERBER")):
+            _LmStudioAttrappe.antworten[:] = [json.dumps({"treffer": [
+                {"text": "Pulsar Wearables AG", "typ": t} for t in typen]})]
+            eintraege, _, _ = llm.finde_namen_mit_llm(ANTRAG, self.url, "", list(kern.TYPEN),
+                                                      wettbewerber_behalten=True)
+            self.assertEqual([(e.text, e.aktiv, e.quelle) for e in eintraege],
+                             [("Pulsar Wearables AG", False, "wettbewerber_pruefen")])
+        self.assertIn("wettbewerber_pruefen", kern.QUELLE_ANZEIGE)
+        # Das eigene Start-up steht oft im Text (auch in der Vergleichstabelle) -> ersetzen
+        oft = ANTRAG + " Die Pulsar Wearables AG wächst. Pulsar Wearables AG ... Pulsar Wearables AG." * 2
+        _LmStudioAttrappe.antworten[:] = [json.dumps({"treffer": [
             {"text": "Pulsar Wearables AG", "typ": "WETTBEWERBER"},
-            {"text": "Pulsar Wearables AG", "typ": "FIRMA"}]})
-        _LmStudioAttrappe.antworten[:] = [antwort]
-        eintraege, _, _ = llm.finde_namen_mit_llm(ANTRAG, self.url, "", list(kern.TYPEN),
+            {"text": "Pulsar Wearables AG", "typ": "FIRMA"}]})] * 5
+        eintraege, _, _ = llm.finde_namen_mit_llm(oft, self.url, "", list(kern.TYPEN),
                                                   wettbewerber_behalten=True)
         self.assertEqual([(e.text, e.aktiv, e.quelle) for e in eintraege], [("Pulsar Wearables AG", True, "ki")])
 
@@ -1400,3 +1411,121 @@ class AntragsLueckenTests(unittest.TestCase):
         laeufe, fehlend = pdf._laeufe("0,30\u202f\u20ac und B2C\u2011Abo", pymupdf.Font("helv"), pdf._Schriften())
         self.assertEqual(fehlend, 0)
         self.assertEqual("".join(t for _, t in laeufe), "0,30 \u20ac und B2C-Abo")
+
+
+# ------------------------------------------------------------
+# Version 1.6: Nachschaerfung nach dem zweiten Lauf desselben Antrags.
+# Erfundenes Projekt "Bienen-Box" wie oben.
+# ------------------------------------------------------------
+
+WETTBEWERB_ANTRAG = """1 Geschäftsidee
+Die Bienen-Box erkennt, ob ein Volk schwärmen will. Die Bienen-Box GmbH baut die Bienen-Box.
+Partner ist die Imkerei Honigtau GmbH. Die Bienen-Box ist leicht. Die Bienen-Box ist günstig.
+2 Unternehmerische Umsetzung
+2.1 Wettbewerb und Marktpotenzial
+Anbieter wie Stockwaage Nord oder die Schwarmalarm AG messen nur das Gewicht.
+Anders als Schwarmalarm meldet die Bienen-Box GmbH den Schwarmtrieb.
+2.2 Finanzplanung
+Die Schwarmalarm AG verlangt 9 € im Monat.
+"""
+
+
+class NachschaerfungTests(unittest.TestCase):
+
+    def _ersetzt(self, eintraege, text):
+        kern.zaehle_vorkommen(eintraege, text)
+        kern.vergib_platzhalter(eintraege, text=text)
+        return kern.baue_anonymisierer(eintraege).auf_text(text)
+
+    def test_selten_genannte_firma_im_wettbewerb_bleibt_lesbar(self):
+        text = WETTBEWERB_ANTRAG
+        self.assertEqual(len(kern.abschnitte_wettbewerb(text)), 1)
+        e = [kern.Eintrag("Bienen-Box", "BEGRIFF", quelle="ki"),
+             kern.Eintrag("Bienen-Box GmbH", "FIRMA", quelle="ki"),        # eigene Firma
+             kern.Eintrag("Imkerei Honigtau GmbH", "FIRMA", quelle="ki"),  # Partner, nicht im Wettbewerb
+             kern.Eintrag("Stockwaage Nord", "FIRMA", quelle="ki"),
+             kern.Eintrag("Schwarmalarm AG", "FIRMA", quelle="ki"),       # auch in der Finanzplanung
+             kern.Eintrag("Pulsar AG", "FIRMA", quelle="liste")]          # Liste: unveraendert
+        kern.wettbewerber_im_vergleich(e, text)
+        self.assertEqual([(x.aktiv, x.quelle) for x in e],
+                         [(True, "ki"), (True, "ki"), (True, "ki"),
+                          (False, "wettbewerber_pruefen"), (False, "wettbewerber_pruefen"),
+                          (True, "liste")])
+        # Kurzform "Schwarmalarm" bleibt wie der Wettbewerber stehen
+        e = kern.leite_schreibweisen_ab(e, text)
+        self.assertIn(("Schwarmalarm", False, "wettbewerber_pruefen"),
+                      [(x.text, x.aktiv, x.quelle) for x in e])
+        anonym = self._ersetzt([x for x in e if x.aktiv], text)
+        for name in ("Stockwaage Nord", "Schwarmalarm AG", "Anders als Schwarmalarm"):
+            self.assertIn(name, anonym)
+        for name in ("Bienen", "Honigtau"):
+            self.assertNotIn(name, anonym)
+        # Ohne nummerierte Gliederung: keine Aenderung
+        flach = text.replace("2.1 ", "").replace("2.2 ", "").replace("2 ", "")
+        e = [kern.Eintrag("Stockwaage Nord", "FIRMA", quelle="ki")]
+        self.assertTrue(kern.wettbewerber_im_vergleich(e, flach)[0].aktiv)
+
+    def test_zwischenueberschriften_bleiben_lesbar(self):
+        text = ("1.1 Innovation\nLösungsansatz\nDie Bienen-Box hört am Flugloch mit, wann ein Volk "
+                "schwärmen will.\nStrategie zum Innovationsschutz\nWir melden das Hörverfahren zum "
+                "Patent an. Konkret nutzen wir dafür einen neuen\nSensor im Boden der Beute.\n"
+                "• Echtzeit-Analyse per Mikrofon\n• Meldung an die Imkerei\n")
+        e = [kern.Eintrag("Lösungsansatz Die Bienen-Box hört am Flugloch mit, wann ein Volk schwärmen "
+                          "will. Strategie zum Innovationsschutz Wir melden das Hörverfahren zum Patent an",
+                          "IDEE", quelle="ki", umschreibung="erkennt den Zustand der Bienen"),
+             kern.Eintrag("Konkret nutzen wir dafür einen neuen Sensor im Boden der Beute",
+                          "IDEE", quelle="ki"),
+             kern.Eintrag("Echtzeit-Analyse per Mikrofon • Meldung an die Imkerei", "IDEE", quelle="ki"),
+             kern.Eintrag("Bienen-Box", "BEGRIFF", quelle="ki")]
+        neu = kern.idee_ohne_ueberschriften(e, text)
+        self.assertEqual([(x.text, x.umschreibung) for x in neu], [
+            ("Die Bienen-Box hört am Flugloch mit, wann ein Volk schwärmen will.",
+             "erkennt den Zustand der Bienen"),
+            ("Wir melden das Hörverfahren zum Patent an", ""),
+            # Zeilenumbruch mitten im Satz und Aufzaehlung: keine Ueberschrift
+            ("Konkret nutzen wir dafür einen neuen Sensor im Boden der Beute", ""),
+            ("Echtzeit-Analyse per Mikrofon • Meldung an die Imkerei", ""),
+            ("Bienen-Box", "")])
+        anonym = self._ersetzt(neu, text)
+        for zeile in ("\nLösungsansatz\n", "\nStrategie zum Innovationsschutz\n"):
+            self.assertIn(zeile, anonym)
+        for wort in ("Flugloch", "Hörverfahren", "Sensor", "Mikrofon"):
+            self.assertNotIn(wort, anonym)
+        self.assertFalse(kern._ist_zwischenueberschrift("Die Bienen-"))
+        self.assertFalse(kern._ist_zwischenueberschrift("• Echtzeit-Analyse per Mikrofon"))
+
+    def test_vorgeschichte_nur_vorschlag(self):
+        text = ("1 Geschäftsidee\nDie Bienen-Box hört am Flugloch mit.\n"
+                "1.3 Gründungsvorgeschichte\nWir hörten zuerst am Flugloch mit, dann im Stock.\n"
+                "1.4 Innovation\nMehr Text.\n")
+        e = [kern.Eintrag("Wir hörten zuerst am Flugloch mit", "IDEE", quelle="ki")]
+        kern.ideen_ausserhalb_nur_vorschlagen(e, text)
+        self.assertEqual((e[0].aktiv, e[0].quelle), (False, "ki_vorschlag"))
+
+    def test_liste_immer_ersetzen(self):
+        zeilen = ["# Kommentar", "", "Förderzentrum Nord", "FZN", "Ort: Hafenstadt",
+                  "Person: Erika Beispiel", "Begriff: Bienen-Box", "fzn", "Unbekannt: Name mit Doppelpunkt"]
+        self.assertEqual(kern.lies_liste(zeilen), [
+            ("Förderzentrum Nord", "FIRMA"), ("FZN", "FIRMA"), ("Hafenstadt", "ORT"),
+            ("Erika Beispiel", "PERSON"), ("Bienen-Box", "BEGRIFF"),
+            ("Unbekannt: Name mit Doppelpunkt", "FIRMA")])
+        text = ("Beraten vom Förderzentrum Nord (FZN) in Hafenstadt. Die Hafenstädter Bienen-Box "
+                "nutzt FZNplus nicht.")
+        e = kern.eintraege_aus_liste(zeilen, text, ["FIRMA", "ORT", "BEGRIFF"])
+        self.assertEqual([(x.text, x.typ, x.quelle) for x in e], [
+            ("Förderzentrum Nord", "FIRMA", "liste"), ("FZN", "FIRMA", "liste"),
+            ("Hafenstadt", "ORT", "liste"), ("Bienen-Box", "BEGRIFF", "liste")])
+        anonym = self._ersetzt(e, text)
+        self.assertNotIn("Förderzentrum", anonym)
+        self.assertIn("Hafenstädter", anonym)          # nur ganze Woerter
+        self.assertIn("FZNplus", anonym)
+        self.assertIn("liste", kern.QUELLE_ANZEIGE)
+        # Die Liste gewinnt gegen eine Meldung der KI als Wettbewerber
+        ki = [kern.Eintrag("FZN", "FIRMA", quelle="wettbewerber", aktiv=False)]
+        self.assertEqual([(x.text, x.aktiv) for x in kern.fuehre_zusammen([], e, ki)][1], ("FZN", True))
+
+    def test_standardliste_trifft_nur_ganze_namen(self):
+        e = kern.eintraege_aus_liste(kern.IMMER_ERSETZEN_STANDARD,
+                                     "Die Kieler Woche ist ein Fest. Because of the cause.", None)
+        self.assertEqual(e, [])
+
