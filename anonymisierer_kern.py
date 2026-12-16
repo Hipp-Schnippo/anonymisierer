@@ -79,7 +79,13 @@ NAMEN_TYPEN = ("PERSON", "FIRMA", "ORT", "ADRESSE", "BEGRIFF")
 QUELLE_ANZEIGE = {"regel": "Regel", "ki": "KI", "abgeleitet": "abgeleitet", "manuell": "eigene",
                   "wettbewerber": "Wettbewerber, bleibt",
                   # Geschaeftsidee in Team/Finanzen/Markteintritt: nur Vorschlag
-                  "ki_vorschlag": "KI, nur Vorschlag (Team/Finanzen)"}
+                  "ki_vorschlag": "KI, nur Vorschlag (Team/Finanzen)",
+                  # mal als Wettbewerber, mal als Firma gemeldet, selten genannt
+                  "wettbewerber_pruefen": "Wettbewerber? bitte prüfen",
+                  "liste": "Liste „Immer ersetzen“"}
+WETTBEWERBER_QUELLEN = ("wettbewerber", "wettbewerber_pruefen")
+# Ein Wettbewerber wird nur ein paarmal genannt, das eigene Vorhaben oefter.
+WETTBEWERBER_HOECHSTENS = 3
 
 # Laengste erlaubte Umschreibung einer Geschaeftsidee (Zeichen).
 UMSCHREIBUNG_MAX = 160
@@ -386,6 +392,11 @@ def _zaehle(text, begriff, gross_klein_egal=None):
     return len(_muster_fuer_begriffe([begriff], gross_klein_egal).findall(text))
 
 
+def anzahl_im_text(text, begriff):
+    """Wie oft der Begriff im Text steht (so gesucht wie beim Ersetzen)."""
+    return _zaehle(text, begriff)
+
+
 def leite_schreibweisen_ab(eintraege, text):
     """
     Ergaenzt kuerzere Schreibweisen, die im Vertrag EIGENSTAENDIG vorkommen:
@@ -410,9 +421,9 @@ def leite_schreibweisen_ab(eintraege, text):
         # zaehlen: der Nachname "Lang" soll nicht das Wort "lang" treffen.
         if _zaehle(text, kandidat, False) > _zaehle(text, basis):
             vorhanden.add(k)
-            if vorlage is not None and vorlage.quelle == "wettbewerber":
+            if vorlage is not None and vorlage.quelle in WETTBEWERBER_QUELLEN:
                 # Kurzform eines Wettbewerbers bleibt wie dieser stehen
-                neu.append(Eintrag(kandidat, typ, quelle="wettbewerber", aktiv=vorlage.aktiv))
+                neu.append(Eintrag(kandidat, typ, quelle=vorlage.quelle, aktiv=vorlage.aktiv))
             else:
                 neu.append(Eintrag(kandidat, typ, quelle="abgeleitet"))
 
@@ -424,8 +435,8 @@ def leite_schreibweisen_ab(eintraege, text):
         if len(gefunden) < 2 or k in vorhanden:
             return
         vorhanden.add(k)
-        if vorlage.quelle == "wettbewerber":
-            neu.append(Eintrag(gefunden, typ, quelle="wettbewerber", aktiv=vorlage.aktiv))
+        if vorlage.quelle in WETTBEWERBER_QUELLEN:
+            neu.append(Eintrag(gefunden, typ, quelle=vorlage.quelle, aktiv=vorlage.aktiv))
         else:
             neu.append(Eintrag(gefunden, typ, quelle="abgeleitet"))
 
@@ -1220,8 +1231,11 @@ _ABSCHNITT_OHNE_IDEE = re.compile(
     r"\b(?:team\w*|gr(?:\u00fc|ue)nder\w*|gr(?:\u00fc|ue)ndungsteam|lebensl(?:\u00e4|ae)uf\w*|"
     r"qualifikation\w*|finanz\w*|financ\w*|funding|mittelplanung|kostenplan\w*|ausgaben\w*|"
     r"budget\w*|markteintritt\w*|go-to-market|marketing\w*|vertrieb\w*|vermarktung\w*|sales|"
-    r"gesellschafts\w*|organisation\w*|organization\w*|rechtsform\w*|coaching\w*|mentoring\w*)\b",
+    r"gesellschafts\w*|organisation\w*|organization\w*|rechtsform\w*|coaching\w*|mentoring\w*|"
+    r"\w*vorgeschichte|historie)\b",
     re.I)
+_ABSCHNITT_WETTBEWERB = re.compile(
+    r"\b(?:\w*wettbewerb\w*|konkurren\w*|mitbewerb\w*|marktbegleiter\w*|competit\w*)\b", re.I)
 _UEBERSCHRIFT_NR = re.compile(r"^[ \t]*(\d{1,2}(?:\.\d{1,2}){0,3})\.?[ \t]+([^\W\d_][^\n]{1,79})$", re.M)
 
 
@@ -1247,13 +1261,24 @@ def _folgt_auf(vorige, nummer):
 def abschnitte_ohne_idee(text):
     """Bereiche (start, ende) des Textes, die zu Abschnitten wie Team,
     Markteintritt, Finanz- oder Mittelplanung gehoeren."""
+    return _abschnitte(text, _ABSCHNITT_OHNE_IDEE)
+
+
+def abschnitte_wettbewerb(text):
+    """Bereiche (start, ende) der Abschnitte zu Wettbewerb/Konkurrenz."""
+    return _abschnitte(text, _ABSCHNITT_WETTBEWERB)
+
+
+def _abschnitte(text, stichwoerter):
+    """Bereiche (start, ende) der nummerierten Abschnitte, deren Ueberschrift
+    eines der Stichwoerter enthaelt (Unterabschnitte erben sie)."""
     bereiche, vorige, oben, beginn = [], None, {}, None
     for m in _UEBERSCHRIFT_NR.finditer(text):
         nummer = tuple(int(x) for x in m.group(1).split("."))
         if not _ist_ueberschrift(m.group(2)) or not _folgt_auf(vorige, nummer):
             continue
         vorige = nummer
-        eigenes = bool(_ABSCHNITT_OHNE_IDEE.search(m.group(2)))
+        eigenes = bool(stichwoerter.search(m.group(2)))
         if len(nummer) == 1:
             oben[nummer[0]] = eigenes
         ohne = eigenes or oben.get(nummer[0], False)
@@ -1282,6 +1307,170 @@ def ideen_ausserhalb_nur_vorschlagen(eintraege, text):
             e.aktiv = False
             e.quelle = "ki_vorschlag"
     return eintraege
+
+
+def _steckt_in(teil, ganzes):
+    """Ist der Schluessel teil ein ganzes Wort/Wortfolge in ganzes?"""
+    return bool(teil) and re.search(r"(?<!\w)" + re.escape(teil) + r"(?!\w)", ganzes) is not None
+
+
+def wettbewerber_im_vergleich(eintraege, text, hoechstens=None):
+    """Firmen, die die KI nur als Firma meldet, die aber im Abschnitt
+    Wettbewerb stehen und insgesamt hoechstens ein paarmal vorkommen, sind
+    sehr wahrscheinlich Wettbewerber: ohne Haekchen, "bitte prüfen"
+    (Version 1.6). Das eigene Vorhaben steht im ganzen Antrag und ist
+    damit haeufiger; steckt ein haeufiger, angehakter Name im Namen
+    ("Bienen-Box GmbH"), bleibt der Eintrag ebenfalls angehakt."""
+    hoechstens = WETTBEWERBER_HOECHSTENS if hoechstens is None else hoechstens
+    bereiche = abschnitte_wettbewerb(text)
+    if not bereiche:
+        return eintraege
+    eigene = [schluessel_fuer(e.text) for e in eintraege
+              if e.aktiv and e.typ in ("FIRMA", "BEGRIFF") and _zaehle(text, e.text) > hoechstens]
+    for e in eintraege:
+        if e.typ != "FIRMA" or e.quelle != "ki" or not e.aktiv:
+            continue
+        k = schluessel_fuer(e.text)
+        if any(_steckt_in(x, k) or _steckt_in(k, x) for x in eigene):
+            continue
+        stellen = [m.start() for m in _muster_fuer_begriffe([e.text]).finditer(text)]
+        if 0 < len(stellen) <= hoechstens and any(a <= p < b for p in stellen for a, b in bereiche):
+            e.aktiv = False
+            e.quelle = "wettbewerber_pruefen"
+    return eintraege
+
+
+def _ist_zwischenueberschrift(zeile):
+    """Kurze Zeile ohne Satzzeichen am Ende, gross anfangend und mit einem
+    gross geschriebenen Wort endend: "Lösungsansatz", "Strategie zum
+    Innovationsschutz". Ein abgebrochener Satz ("Konkret nutzen wir
+    folgende neue") endet meist klein und zaehlt nicht, ein Aufzaehlungs-
+    punkt ("• Analyse per Sensor") auch nicht: der wird ersetzt."""
+    zeile = zeile.strip()
+    woerter = zeile.split()
+    if not woerter or len(woerter) > 8 or re.search(r"[.!?:;,\-\u2013]$", zeile):
+        return False
+    letztes = woerter[-1].strip("()[]\u201e\u201c\"'")
+    return (zeile[0].isupper() or zeile[0].isdigit()) and bool(letztes) and \
+        (letztes[0].isupper() or letztes[0].isdigit())
+
+
+def _endet_satz(zeile):
+    """Steht vor einer Ueberschrift: Leerzeile, Satzende oder Ueberschrift."""
+    zeile = zeile.strip()
+    return (not zeile or bool(re.search(r"[.!?:;\"\u201c\u201d)\]]$", zeile))
+            or _ist_zwischenueberschrift(zeile) or bool(_UEBERSCHRIFT_NR.match(zeile)))
+
+
+def _beginnt_neu(zeile):
+    """Folgt auf eine Ueberschrift: Leerzeile, Satzanfang oder Aufzaehlung."""
+    zeile = zeile.strip()
+    return not zeile or not zeile[0].isalpha() or zeile[0].isupper()
+
+
+def _ueberschriften_im_treffer(text, start, ende):
+    """Zeilen des Treffers text[start:ende], die ganze Zeilen und
+    Zwischenueberschriften sind -- als Liste (zeile, ist_ueberschrift)."""
+    vorher = text[:start].split("\n")
+    nachher = text[ende:].split("\n")
+    zeilen = text[start:ende].split("\n")
+    ergebnis = []
+    for i, z in enumerate(zeilen):
+        ganz = (i > 0 or not vorher[-1].strip()) and (i < len(zeilen) - 1 or not nachher[0].strip())
+        davor = zeilen[i - 1] if i > 0 else (vorher[-2] if len(vorher) > 1 else "")
+        danach = zeilen[i + 1] if i < len(zeilen) - 1 else (nachher[1] if len(nachher) > 1 else "")
+        ergebnis.append((z, ganz and _ist_zwischenueberschrift(z) and _endet_satz(davor)
+                         and _beginnt_neu(danach)))
+    return ergebnis
+
+
+def idee_ohne_ueberschriften(eintraege, text):
+    """Eine gemeldete Stelle der Geschaeftsidee, die ueber eine
+    Zwischenueberschrift hinweg laeuft ("Lösungsansatz" + erster Satz),
+    wird an der Ueberschrift geteilt: Die Ueberschrift bleibt lesbar, die
+    Teile davor und danach werden ersetzt (Version 1.6: sonst fehlte der
+    Bewertung die Gliederung). Die Umschreibung bekommt der laengste Teil."""
+    vorhanden = {schluessel_fuer(e.text) for e in eintraege}
+    ergebnis = []
+    for e in eintraege:
+        m = _muster_fuer_begriffe([e.text]).search(text) if e.typ == "IDEE" else None
+        zeilen = _ueberschriften_im_treffer(text, m.start(), m.end()) if m and "\n" in m.group(0) else []
+        if not any(ueberschrift for _, ueberschrift in zeilen):
+            ergebnis.append(e)
+            continue
+        teile, aktuell = [], []
+        for z, ueberschrift in zeilen:
+            z = normalisiere_leerraum(z)
+            if ueberschrift:
+                if aktuell:
+                    teile.append(" ".join(aktuell))
+                aktuell = []
+            elif z:
+                aktuell.append(z)
+        if aktuell:
+            teile.append(" ".join(aktuell))
+        teile = [t for t in teile if len(t) >= 3]
+        laengster = max(teile, key=len) if teile else None
+        for t in teile:
+            k = schluessel_fuer(t)
+            if k in vorhanden and k != schluessel_fuer(e.text):
+                continue
+            vorhanden.add(k)
+            ergebnis.append(Eintrag(t, "IDEE", quelle=e.quelle, aktiv=e.aktiv,
+                                    umschreibung=e.umschreibung if t is laengster else ""))
+    return ergebnis
+
+
+# ---------- Liste "Immer ersetzen" (Version 1.6) ----------
+#
+# Die lokale KI findet Namen nicht bei jedem Lauf gleich: Im zweiten
+# Durchgang desselben Antrags blieben Hochschule und Gruendungszentrum
+# stehen, die im ersten ersetzt waren. Begriffe, die in fast jedem Antrag
+# aus dem eigenen Haus stehen, ersetzt deshalb eine feste Liste, ganz ohne
+# KI. Sie ist in der Oberflaeche aenderbar (Einstellung "immer_ersetzen").
+
+IMMER_ERSETZEN_STANDARD = (
+    "# Ein Begriff pro Zeile. Er wird in jedem Dokument ersetzt, in dem er vorkommt.",
+    "# Mit \"Ort:\" davor als Ort, mit \"Person:\" als Person, mit \"Begriff:\" als",
+    "# Projekt-/Produktname, sonst als Firma/Einrichtung.",
+    "Christian-Albrechts-Universität zu Kiel",
+    "Christian-Albrechts-Universität",
+    "Universität Kiel",
+    "Kiel University",
+    "CAU",
+    "Zentrum für Entrepreneurship",
+    "Zentrums für Entrepreneurship",
+    "ZfE",
+    "Wirtschaftsförderung und Technologietransfer Schleswig-Holstein",
+    "WTSH",
+    "Ort: Kiel",
+)
+_LISTE_TYP = {"person": "PERSON", "firma": "FIRMA", "einrichtung": "FIRMA", "ort": "ORT",
+              "adresse": "ADRESSE", "begriff": "BEGRIFF", "projekt": "BEGRIFF", "produkt": "BEGRIFF"}
+
+
+def lies_liste(zeilen):
+    """[(begriff, typ)] aus den Zeilen der Liste "Immer ersetzen"."""
+    ergebnis, gesehen = [], set()
+    for zeile in zeilen or ():
+        zeile = normalisiere_leerraum(str(zeile))
+        if not zeile or zeile.startswith("#"):
+            continue
+        typ = "FIRMA"
+        m = re.match(r"^([A-Za-z\u00e4\u00f6\u00fc]+)\s*:\s*(.+)$", zeile)
+        if m and m.group(1).casefold() in _LISTE_TYP:
+            typ, zeile = _LISTE_TYP[m.group(1).casefold()], m.group(2).strip()
+        k = schluessel_fuer(zeile)
+        if len(zeile) >= 2 and k not in gesehen:
+            gesehen.add(k)
+            ergebnis.append((zeile, typ))
+    return ergebnis
+
+
+def eintraege_aus_liste(zeilen, text, typen=None):
+    """Eintraege fuer die Begriffe der Liste, die im Text vorkommen."""
+    return [Eintrag(begriff, typ, quelle="liste") for begriff, typ in lies_liste(zeilen)
+            if (typen is None or typ in typen) and _zaehle(text, begriff)]
 
 
 _HAUSNUMMER_REST = re.compile(r"\[ADRESSE_\d+[A-Z]?\]\s+\d{1,4}(?:\s?[a-zA-Z])?(?!\w|[.,]\d)")
