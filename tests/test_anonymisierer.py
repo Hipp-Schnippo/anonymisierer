@@ -1108,3 +1108,107 @@ class KontrastTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
+
+
+class AnhangTests(unittest.TestCase):
+    """Absichtserklaerungen, Partnerbriefe und gezeichnete Unterschriften.
+    Alle Namen frei erfunden."""
+
+    def test_erkennung_nach_ueberschrift_und_brief(self):
+        seiten = [
+            "Vorhabenbeschreibung\nSehr geehrte Jury\nMit freundlichen Grüßen",   # Seite 1 bleibt
+            "Kapitel 2\nAbsichtserklärungen liegen von drei Partnern vor",          # Fliesstext
+            "Nordlicht Sensorik GmbH\nBetreff: Letter of Intent\nSehr geehrte Damen und Herren",
+            "Wir freuen uns.\nMit freundlichen Grüßen\nDr. Jonas Petersen",         # Seite 2 des Briefs
+            "Anlage 3: Lebenslauf\nJonas Petersen",
+            "Sehr geehrter Herr Petersen,\nwir unterstützen das Vorhaben.\nBeste Grüße",
+        ]
+        a = kern.erkenne_anhaenge(seiten)
+        self.assertEqual([x["seiten"] for x in a], [[2, 3], [4], [5]])
+        self.assertEqual([x["art"] for x in a], ["Absichtserklärung", "Anlage", "Brief / Partnerzuschrift"])
+        self.assertEqual([x["vorschlag"] for x in a], [True, False, True])
+
+    def test_scans_nur_als_anhang_wenn_wenige(self):
+        self.assertEqual(kern.erkenne_anhaenge(["a", "b", "c", "d"], {3})[0]["art"], "eingescannte Seite")
+        self.assertEqual(kern.erkenne_anhaenge(["a", "b", "c", "d"], {0, 1, 2}), [])
+
+    def test_vermerk_ohne_inhalt(self):
+        self.assertEqual(kern.anhang_vermerk("Absichtserklärung", 2), "[Anlage entfernt: Absichtserklärung, 2 Seiten]")
+
+    def test_pdf_anhang_raus_unterschrift_weg_tabelle_bleibt(self):
+        import pymupdf
+        with tempfile.TemporaryDirectory() as ordner:
+            pfad = os.path.join(ordner, "antrag.pdf")
+            d = pymupdf.open()
+            s = d.new_page()
+            s.insert_text((72, 72), "Vorhabenbeschreibung der Nordlicht Sensorik GmbH", fontsize=11)
+            for i in range(4):                    # Tabelle aus geraden Linien
+                s.draw_line((72, 100 + 20 * i), (400, 100 + 20 * i))
+            s.draw_rect(pymupdf.Rect(72, 100, 400, 160))
+            sh = s.new_shape()                    # Unterschrift als Kurve
+            sh.draw_bezier((80, 300), (120, 260), (160, 330), (220, 290))
+            sh.finish(color=(0, 0, 1), width=1.5)
+            sh.commit()
+            s = d.new_page()
+            s.insert_text((72, 72), "Letter of Intent", fontsize=14)
+            s.insert_text((72, 110), "Die Pulsar Wearables AG unterstuetzt das Vorhaben.", fontsize=11)
+            s.insert_text((72, 140), "Mit freundlichen Gruessen, Dr. Jonas Petersen", fontsize=11)
+            d.save(pfad)
+            d.close()
+
+            dok = oeffne_dokument(pfad)
+            self.assertEqual([(a["seiten"], a["art"], a["vorschlag"]) for a in dok.anhaenge],
+                             [([1], "Absichtserklärung", True)])
+            e = [kern.Eintrag("Nordlicht Sensorik GmbH", "FIRMA")]
+            kern.vergib_platzhalter(e, text=dok.text)
+            ziel = os.path.join(ordner, "antrag_anonym.pdf")
+            st = dok.schreibe(ziel, kern.baue_anonymisierer(e), bilder_entfernen=True,
+                              seiten_entfernen={1: "Absichtserklärung"})
+            self.assertEqual(st["seiten_entfernt"], 1)
+            self.assertEqual(st["zeichnungen_entfernt"], 1)
+            text = lies_text(ziel)
+            for geheim in ("Nordlicht", "Pulsar", "Petersen", "Letter of Intent"):
+                self.assertNotIn(geheim, text)
+            self.assertIn("[Anlage entfernt: Absichtserklärung, 1 Seite]", text)
+            d = pymupdf.open(ziel)
+            zeichnungen = d[0].get_drawings()
+            self.assertFalse([z for z in zeichnungen if any(t[0] == "c" for t in z["items"])])
+            self.assertGreaterEqual(sum(len(z["items"]) for z in zeichnungen), 4)   # Tabelle steht
+            roh = b"".join(d.xref_stream(x) or b"" for x in range(1, d.xref_length())
+                           if d.xref_is_stream(x))
+            d.close()
+            self.assertNotIn(b"Pulsar", roh)
+
+    def test_word_anhang_seite_raus_diagrammtext_gelesen(self):
+        import docx
+        from docx.enum.text import WD_BREAK
+        with tempfile.TemporaryDirectory() as ordner:
+            pfad = os.path.join(ordner, "antrag.docx")
+            d = docx.Document()
+            d.add_paragraph("Vorhabenbeschreibung der Nordlicht Sensorik GmbH")
+            d.add_paragraph("Wir arbeiten mit Partnern zusammen.")
+            d.add_paragraph().add_run().add_break(WD_BREAK.PAGE)
+            d.add_paragraph("Absichtserklärung")
+            d.add_paragraph("Sehr geehrte Damen und Herren, die Pulsar Wearables AG unterstützt das Vorhaben.")
+            d.add_paragraph("Mit freundlichen Grüßen")
+            d.add_paragraph("Dr. Jonas Petersen")
+            d.save(pfad)
+
+            dok = oeffne_dokument(pfad)
+            self.assertEqual([(a["seiten"], a["art"]) for a in dok.anhaenge], [([1], "Absichtserklärung")])
+            e = [kern.Eintrag("Nordlicht Sensorik GmbH", "FIRMA")]
+            kern.vergib_platzhalter(e, text=dok.text)
+            ziel = os.path.join(ordner, "antrag_anonym.docx")
+            st = dok.schreibe(ziel, kern.baue_anonymisierer(e), seiten_entfernen={1: "Absichtserklärung"})
+            self.assertEqual(st["seiten_entfernt"], 1)
+            text = lies_text(ziel)
+            self.assertIn("Wir arbeiten mit Partnern zusammen.", text)
+            self.assertIn("[Anlage entfernt: Absichtserklärung, 1 Seite]", text)
+            with zipfile.ZipFile(ziel) as z:
+                for n in z.namelist():
+                    for geheim in (b"Nordlicht", b"Pulsar", b"Petersen"):
+                        self.assertNotIn(geheim, z.read(n), n)
+        with tempfile.TemporaryDirectory() as ordner:   # Diagrammbeschriftung wird gelesen
+            pfad = os.path.join(ordner, "plan.docx")
+            baue_docx_mit_objekten(pfad)
+            self.assertIn("Umsatz Nordlicht Sensorik GmbH", oeffne_dokument(pfad).text)

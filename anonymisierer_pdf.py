@@ -39,7 +39,8 @@ try:
 except ImportError:          # aeltere PyMuPDF-Versionen heissen noch "fitz"
     import fitz as pymupdf
 
-from anonymisierer_kern import ersetze_in_segmenten, textebene_fragwuerdig, textebene_spuren
+from anonymisierer_kern import (anhang_vermerk, erkenne_anhaenge, ersetze_in_segmenten,
+                                 textebene_fragwuerdig, textebene_spuren)
 
 # Ligaturen (fi, fl) werden beim Auslesen aufgeloest, sonst findet die Suche
 # "Hoffmann" nicht, wenn im PDF die Ligatur "ff" gesetzt ist.
@@ -96,6 +97,7 @@ class PdfDokument:
         self.ocr_seiten = 0
         self.neu_erkannt = []   # Seiten mit fehlerhafter Scanner-Textebene, neu erkannt (#130)
         self.bilder = 0
+        self.scan_seiten = []   # Seitennummern (ab 0) eingescannter Seiten
         with open(pfad, "rb") as f:
             self._daten = f.read()    # im Speicher halten: sperrt die Datei nicht
         dok = self._oeffne()
@@ -112,6 +114,8 @@ class PdfDokument:
                 zeichen = sum(len(s["text"].strip()) for b in struktur["blocks"]
                               for z in b.get("lines", []) for s in z["spans"])
                 ist_scan = _hat_grosses_bild(seite, bilder)
+                if ist_scan:
+                    self.scan_seiten.append(nr)
                 if zeichen < SCAN_ZEICHEN_SCHWELLE and ist_scan:
                     if not tessdata_gesucht:
                         tessdata, tessdata_gesucht = finde_tessdata(), True
@@ -158,6 +162,9 @@ class PdfDokument:
                     f"besonders Unterschriftenseite, Anlagen, Tabellen und Kopf-/Fu\u00dfzeilen.")
         finally:
             dok.close()
+        # Anhaenge (Absichtserklaerungen, Partnerbriefe): ganze Seiten, die
+        # herausgenommen werden koennen
+        self.anhaenge = erkenne_anhaenge([_seiten_text(z) for z in self.seiten], self.scan_seiten)
 
     def _oeffne(self):
         try:
@@ -202,14 +209,23 @@ class PdfDokument:
     def text(self):
         return "\n\n".join(_seiten_text(zeilen) for zeilen in self.seiten)
 
-    def schreibe(self, pfad_aus, ersetzer, bereinigen=True, bilder_entfernen=True):
+    def schreibe(self, pfad_aus, ersetzer, bereinigen=True, bilder_entfernen=True, seiten_entfernen=None):
         """Schreibt das PDF mit ersetztem Text. bereinigen=False beim
-        Zurueckuebersetzen: dann werden keine Bilder/Eigenschaften angefasst."""
-        statistik = {"bilder_entfernt": 0, "zeichen_nicht_darstellbar": 0}
+        Zurueckuebersetzen: dann werden keine Bilder/Eigenschaften angefasst.
+        seiten_entfernen: {Seitennummer ab 0: Art}, z.B. {6: "Absichtserklärung"}.
+        Diese Seiten werden ganz geleert (Text, Bilder, Zeichnungen); nur ein
+        Vermerk "[Anlage entfernt: ...]" bleibt stehen."""
+        statistik = {"bilder_entfernt": 0, "zeichen_nicht_darstellbar": 0,
+                     "seiten_entfernt": 0, "zeichnungen_entfernt": 0}
+        seiten_entfernen = seiten_entfernen or {}
         dok = self._oeffne()
         try:
             schriften = _Schriften()
             for nr, seite in enumerate(dok):
+                if bereinigen and nr in seiten_entfernen:
+                    _leere_seite(seite, anhang_vermerk(seiten_entfernen[nr]))
+                    statistik["seiten_entfernt"] += 1
+                    continue
                 zeilen = self.seiten[nr]
                 spans = [s for z in zeilen for s in z["spans"]]
                 segmente = [s["text"] for s in spans]
@@ -228,6 +244,8 @@ class PdfDokument:
                     text=pymupdf.PDF_REDACT_TEXT_REMOVE)
                 if bilder_weg:
                     statistik["bilder_entfernt"] += len(bilder)
+                if bereinigen and bilder_entfernen:
+                    statistik["zeichnungen_entfernt"] += _entferne_freihand(seite)
                 if seite.get_text("text", flags=LESE_FLAGS).strip():
                     # Darf nicht passieren. Lieber abbrechen als eine Datei
                     # abliefern, in der Originaltext unter dem neuen liegt.
@@ -264,6 +282,68 @@ class PdfDokument:
         finally:
             dok.close()
         return statistik
+
+
+# Gezeichnete Formen mit Kurven bis zu diesem Anteil der Seitenflaeche gelten
+# als Unterschrift, Paraphe, Stempel oder Logo (Vektorgrafik statt Bild).
+FREIHAND_MAX_ANTEIL = 0.25
+
+
+def _ist_freihand(zeichnung):
+    """Kurven, oder mehrere schraege Striche (Unterschrift als Linienzug).
+    Tabellen und Rahmen bestehen aus waagerechten/senkrechten Linien."""
+    schraeg = 0
+    for teil in zeichnung.get("items", []):
+        if teil[0] == "c":
+            return True
+        if teil[0] == "l":
+            p, q = teil[1], teil[2]
+            if abs(p.x - q.x) > 0.5 and abs(p.y - q.y) > 0.5:
+                schraeg += 1
+    return schraeg >= 2
+
+
+def _freihand_flaechen(seite):
+    flaeche = abs(seite.rect.width * seite.rect.height) or 1
+    return [z["rect"] for z in seite.get_drawings()
+            if z.get("rect") is not None and _ist_freihand(z)
+            and abs(z["rect"].width * z["rect"].height) <= FREIHAND_MAX_ANTEIL * flaeche]
+
+
+def _entferne_freihand(seite):
+    """Entfernt gezeichnete Formen mit Kurven oder schraegen Strichen
+    (Unterschrift mit dem Stift am Tablet, Logo oder Stempel als
+    Vektorgrafik). Gerade Linien und Rechtecke -- Tabellen, Rahmen,
+    Balkendiagramme -- bleiben. Wird vor dem Neuschreiben des Textes
+    aufgerufen; der Text ist da schon entfernt.
+
+    Geloescht wird, was die INNERE Flaeche der Form beruehrt: der Strich
+    selbst geht da durch, eine Tabellenlinie am Rand bleibt meist stehen."""
+    vorher = _freihand_flaechen(seite)
+    if not vorher:
+        return 0
+    for r in vorher:
+        innen = pymupdf.Rect(r.x0 + r.width / 4, r.y0 + r.height / 4,
+                             r.x1 - r.width / 4, r.y1 - r.height / 4)
+        if innen.width < 1 or innen.height < 1:
+            innen = r + (-1, -1, 1, 1)
+        seite.add_redact_annot(innen, fill=False)
+    seite.apply_redactions(images=pymupdf.PDF_REDACT_IMAGE_NONE,
+                           graphics=pymupdf.PDF_REDACT_LINE_ART_REMOVE_IF_TOUCHED,
+                           text=pymupdf.PDF_REDACT_TEXT_NONE)
+    return max(0, len(vorher) - len(_freihand_flaechen(seite)))
+
+
+def _leere_seite(seite, vermerk):
+    """Ganze Seite leeren (Text, Bilder, Zeichnungen) und nur den Vermerk
+    oben hinschreiben. Die Seite bleibt, damit Seitenzahlen stimmen."""
+    seite.add_redact_annot(seite.rect + (-2, -2, 2, 2), fill=False)
+    seite.apply_redactions(images=pymupdf.PDF_REDACT_IMAGE_REMOVE,
+                           graphics=pymupdf.PDF_REDACT_LINE_ART_REMOVE_IF_TOUCHED,
+                           text=pymupdf.PDF_REDACT_TEXT_REMOVE)
+    for link in seite.get_links():
+        seite.delete_link(link)
+    seite.insert_text((56, 72), vermerk, fontname="helv", fontsize=12)
 
 
 def lies_pdf_text(pfad):
