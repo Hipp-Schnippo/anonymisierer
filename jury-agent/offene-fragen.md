@@ -29,14 +29,13 @@
 6. Eine Zeile Stärke je Abschnitt.
 7. Konsistenz und roter Faden über die Kapitel. → `pruefkatalog.md` K.
 8. Ergänzungen eines erfahrenen Gutachters, wo sie Mehrwert bringen.
-   → `pruefkatalog.md` L (Annahme, vom Berater noch zu bestätigen).
+   → `pruefkatalog.md` L, vom Berater bestätigt (16.12.2026).
 
 ## Noch offen
 - Originale im Projektwissen seit 16.12.2026 und mit den Programmdateien
   abgeglichen (Gliederungen, Prüfbereiche, Förderbeträge stimmen; EFT-Titel
   und Förderfähigkeit der Mittel ergänzt). Es fehlt noch die Richtlinie
   Forschungstransfer (BAnz AT 18.04.2023 B2).
-- Ergänzungen in `pruefkatalog.md` L bestätigen oder streichen.
 - Nach den Testläufen: Ist die Jury streng genug, zu streng, zu lang?
   Passt das neue Feedbackdokument auf 1–3 Seiten?
 - Später: Gründungsstipendium SH (Handlungsleitfaden, WTSH-Vorlage).

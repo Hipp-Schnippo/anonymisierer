@@ -165,8 +165,9 @@ Aussagen zwischen den Kapiteln:
   das später fehlt oder anders dargestellt wird?
 
 ## L. Gutachterblick: was erfahrene Gutachter zusätzlich prüfen
-Ergänzung auf Wunsch des Beraters (16.12.2026). Erfahrungswerte
-(Annahme), keine offiziellen Vorgaben:
+Ergänzung auf Wunsch des Beraters, von ihm bestätigt am 16.12.2026.
+Erfahrungswerte (Annahme), keine offiziellen Vorgaben; trotzdem bei
+jedem Antrag prüfen:
 1. **Schnelltest der ersten Seite:** Versteht eine fachfremde Gutachterin
    nach der ersten Seite bzw. der Zusammenfassung in zwei Minuten:
    Problem, Lösung, Kunde, Vorsprung, Team und was am Förderende
