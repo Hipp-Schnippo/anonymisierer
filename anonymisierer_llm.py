@@ -78,9 +78,12 @@ _PROMPT_ANKER = "Technologien, Förderkennzeichen\n"
 # Schutzstufen fuer die Geschaeftsidee: (was finden, wie allgemein umschreiben).
 # Jede Stufe schliesst die vorige ein.
 _IDEE_TECHNIK = ("- das technische Geheimnis: genaue Funktionsweise, Verfahrensschritte, "
-                 "Materialien, Rezepturen, Algorithmen, Konstruktionsdetails")
+                 "Materialien, Rezepturen, Algorithmen, Konstruktionsdetails\n"
+                 "- bei Software und KI: welche Verfahren, Datenquellen, Schnittstellen und "
+                 "Bausteine wofür eingesetzt werden, auch in Aufzählungen und Tabellen")
 _IDEE_USP = ("- das konkrete Alleinstellungsmerkmal: was die Lösung genau anders oder besser "
-             "macht als bestehende Angebote\n"
+             "macht als bestehende Angebote, auch Listen solcher Merkmale und Zeilen einer "
+             "Vergleichstabelle mit Wettbewerbern\n"
              "- eigene Messergebnisse, Leistungswerte, Forschungsergebnisse und Details des "
              "Prototyps")
 _IDEE_PRODUKT = ("- konkrete Beschreibungen des eigenen Produkts, eigene Fachbegriffe für die "
@@ -98,6 +101,12 @@ IDEE_STUFEN = {
 }
 IDEE_STANDARD_STUFE = "ausgewogen"
 
+# Kleinere Abschnitte als bei der Namenssuche: Je Abschnitt sind viele lange
+# Stellen samt Umschreibung zu melden; kleine Modelle uebersehen in langen
+# Abschnitten sonst einen Teil davon (Version 1.5: im ersten echten Antrag
+# blieben aufgezaehlte KI-Verfahren stehen).
+IDEE_ABSCHNITT_ZEICHEN = 3000
+
 # Laengste Textstelle, die als Teil der Idee uebernommen wird. Laengere
 # Stellen naehmen der Bewertung zu viel Kontext; das Modell soll Satzteile
 # melden, nicht Absaetze.
@@ -113,9 +122,13 @@ Finde im Textausschnitt die Stellen, die den Kern verraten:
 
 NICHT melden (bleibt lesbar, wird für die Bewertung gebraucht):
 - Branche, Zielgruppe, Kundengruppen, das Problem oder der Bedarf der Kunden
+- der Nutzen für die Kunden (z. B. Zeit- oder Kostenersparnis, bessere Qualität), \
+solange nicht dabei steht, wie er erreicht wird
 - Geschäftsmodell (z. B. Abo, Lizenz, Verkauf), Preise, Umsätze, Kosten, Marktgrößen, Marktzahlen
 - Namen von Wettbewerbern und deren Produkten, Beschreibungen bestehender Lösungen
-- allgemeine Fachwörter wie "Sensor", "App", "Software", "Plattform"
+- Team (Ausbildung, Erfahrung, Aufgaben), Unternehmenskultur, Zeitplan, Finanz- und \
+Kostenplanung, Marketing und Vertrieb -- außer dort steht, wie die Lösung funktioniert
+- allgemeine Fachwörter wie "Sensor", "App", "Software", "Plattform", "KI"
 - Namen von Personen, Firmen und Orten (werden anders behandelt)
 
 Schreibe für jede Stelle eine neutrale Umschreibung, die %s. Die Umschreibung \
@@ -126,14 +139,23 @@ englisch, schreibe die Umschreibung auf Englisch.
 Regeln:
 - Gib jede Stelle ZEICHENGENAU so wieder, wie sie im Text steht: ein \
 zusammenhängender Satzteil oder höchstens ein Satz, kein ganzer Absatz.
+- Wähle die Stelle so, dass der Satz mit der Umschreibung an ihrer Stelle \
+vollständig und verständlich bleibt.
+- Prüfe in Aufzählungen jeden Punkt und melde jeden betroffenen Punkt einzeln.
 - Melde einen Fachbegriff, der die Lösung verrät, zusätzlich einzeln, wenn er \
 auch an anderen Stellen vorkommt.
 - Erfinde nichts. Wenn der Ausschnitt nichts über die Lösung verrät, melde nichts.
 
-Beispiel (erfunden):
+Beispiele (erfunden):
 Text: "Unser Pflaster misst mit Mikronadeln aus Chitosan den Laktatwert im Schweiß."
 Antwort: {"stellen": [{"text": "mit Mikronadeln aus Chitosan den Laktatwert im Schweiß", \
 "umschreibung": "ohne Blutentnahme einen Stoffwechselwert"}]}
+Text: "• Bilderkennung prüft Fotos der Fahrradkette auf Verschleiß. • Über eine Schnittstelle \
+zum Warenwirtschaftssystem der Händler wird Ersatz bestellt. Der Kunde spart Zeit."
+Antwort: {"stellen": [{"text": "Bilderkennung prüft Fotos der Fahrradkette auf Verschleiß", \
+"umschreibung": "Eine Software erkennt den Wartungsbedarf"}, {"text": "Über eine Schnittstelle \
+zum Warenwirtschaftssystem der Händler wird Ersatz bestellt", "umschreibung": "Ersatz wird \
+automatisch besorgt"}]}
 
 Antworte AUSSCHLIESSLICH mit JSON in genau dieser Form, ohne Erklärung:
 {"stellen": [{"text": "...", "umschreibung": "..."}]}
@@ -158,7 +180,20 @@ STOPPWOERTER = {
     "lieferant", "käufer", "verkäufer", "deutschland", "bundesrepublik deutschland",
     "europa", "eu", "licensor", "licensee", "party", "parties", "university", "company",
     "agreement", "contract", "germany",
+    # Antraege (Version 1.5): Rollen im Team und allgemeine Begriffe, die das
+    # Modell als Name meldete. Ersetzt fehlen sie der Bewertung.
+    "ceo", "cto", "cmo", "coo", "cfo", "cpo", "cso", "cio", "gr\u00fcnder", "gr\u00fcnderin",
+    "gr\u00fcnderinnen", "gr\u00fcndungsteam", "mitgr\u00fcnder", "mitgr\u00fcnderin", "founder",
+    "co-founder", "gesch\u00e4ftsf\u00fchrer", "gesch\u00e4ftsf\u00fchrerin",
+    "gesch\u00e4ftsf\u00fchrung", "mentor", "mentorin", "team", "start-up", "startup",
+    "mvp", "api", "apis", "app", "apps", "beta", "saas", "ki", "ai", "crud", "b2b", "b2c",
+    "prototyp", "plattform", "software", "cloud", "pilot", "dsgvo", "exist",
+    "exist-gr\u00fcndungsstipendium", "exist-forschungstransfer", "gr\u00fcndungsstipendium",
 }
+
+# Gegenderte Mehrzahl ("Imker:innen", "Dienstleister*innen",
+# "PartnerInnen") ist eine Gruppe, kein Name (Version 1.5).
+_GRUPPE = re.compile(r"(?:[:*_/\u00b7]in(?:nen)?|Innen)$")
 
 
 def ist_lokale_adresse(url):
@@ -349,7 +384,7 @@ def finde_namen_mit_llm(text, url, model, typen, melde=None, abbruch=None, timeo
                 if alt.quelle == "wettbewerber" and not wettbewerber:
                     eintraege[gesehen[k]] = Eintrag(begriff, typ, quelle="ki")
                 continue
-            if k in STOPPWOERTER or not any(z.isalpha() for z in begriff):
+            if k in STOPPWOERTER or not any(z.isalpha() for z in begriff) or _GRUPPE.search(begriff):
                 continue
             if k not in text_norm:      # steht so nicht im Dokument -> erfunden/umformuliert
                 continue
@@ -375,7 +410,7 @@ def finde_idee_mit_llm(text, url, model, stufe=IDEE_STANDARD_STUFE, melde=None, 
     vollstaendige Liste verlaesst.
     """
     kriterien, umschreibung = IDEE_STUFEN.get(stufe, IDEE_STUFEN[IDEE_STANDARD_STUFE])
-    abschnitte = teile_in_abschnitte(text)
+    abschnitte = teile_in_abschnitte(text, IDEE_ABSCHNITT_ZEICHEN)
     text_norm = schluessel_fuer(text)
     eintraege, gesehen, fehlgeschlagen, verworfen = [], set(), [], 0
 

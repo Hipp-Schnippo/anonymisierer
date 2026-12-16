@@ -77,7 +77,9 @@ LLM_TYPEN = ("PERSON", "FIRMA", "ORT", "ADRESSE", "BEGRIFF", "IDEE")
 NAMEN_TYPEN = ("PERSON", "FIRMA", "ORT", "ADRESSE", "BEGRIFF")
 
 QUELLE_ANZEIGE = {"regel": "Regel", "ki": "KI", "abgeleitet": "abgeleitet", "manuell": "eigene",
-                  "wettbewerber": "Wettbewerber, bleibt"}
+                  "wettbewerber": "Wettbewerber, bleibt",
+                  # Geschaeftsidee in Team/Finanzen/Markteintritt: nur Vorschlag
+                  "ki_vorschlag": "KI, nur Vorschlag (Team/Finanzen)"}
 
 # Laengste erlaubte Umschreibung einer Geschaeftsidee (Zeichen).
 UMSCHREIBUNG_MAX = 160
@@ -124,9 +126,33 @@ def bereinige_umschreibung(text):
     return text
 
 
+# Bindestriche, die in Dokumenten fuer denselben Strich stehen: normaler
+# Bindestrich, typografischer (U+2010, oft aus kopiertem KI-Text), geschuetzter
+# (U+2011, Word: Strg+Umschalt+-) und Ziffernstrich (U+2012). Dazu der weiche
+# Trennstrich (U+00AD) der Silbentrennung. "Muster-App" und dasselbe mit U+2010
+# sind fuer das Ersetzen derselbe Name (Version 1.5: ein Projektname blieb so
+# im Antrag stehen).
+BINDESTRICHE = "-\u2010\u2011\u2012"
+# Am Zeilenende zaehlt auch der sichtbar gewordene weiche Trennstrich.
+TRENNSTRICHE = BINDESTRICHE + "\u00ad"
+# fuer Zeichenklassen in Suchmustern (Bindestrich maskiert, sonst liest re einen Bereich)
+_STRICHE_KLASSE = "\\-" + BINDESTRICHE[1:]
+_BINDESTRICH_EINHEIT = str.maketrans({"\u2010": "-", "\u2011": "-", "\u2012": "-", "\u00ad": None})
+
+
 def schluessel_fuer(text):
-    """Vergleichsschluessel: Leerraum vereinheitlicht, Gross-/Kleinschreibung egal."""
-    return normalisiere_leerraum(text).casefold()
+    """Vergleichsschluessel: Leerraum vereinheitlicht, Gross-/Kleinschreibung
+    egal, alle Bindestriche gleich und ohne Leerraum dahinter ("Muster-\\nApp"
+    am Zeilenende = "Muster-App")."""
+    text = normalisiere_leerraum(str(text or "").translate(_BINDESTRICH_EINHEIT))
+    return re.sub(r"-\s+", "-", text).casefold()
+
+
+def kompaktform(text):
+    """Name ohne Leerzeichen, Bindestriche und Punkte: "Muster-App" ->
+    "musterapp". So steht ein Name in Social-Media-Namen, Hashtags und
+    Internetadressen (@musterapp, #MusterApp)."""
+    return re.sub("[" + _STRICHE_KLASSE + "\u00ad" + r"\s.]", "", str(text or "")).casefold()
 
 
 # ============================================================
@@ -189,6 +215,13 @@ _WAEHRUNG = r"(?:\u20ac|EUR|Euro|USD|US\$|\$|CHF|GBP|\u00a3)"
 _STRASSE = (r"(?:stra\u00dfe|strasse|str\.|weg|allee|platz|ring|damm|ufer|gasse|chaussee|kai|"
             r"markt|steig|stieg|twiete|redder|kamp|berg|wall)")
 
+# Fuenfstellige Zahl + Wort ist nicht immer Postleitzahl + Ort: "12500 Nutzer",
+# "0,85543 Euro". Diese Woerter sind nie ein Ort (Version 1.5).
+_KEIN_ORT = (r"(?:Euro|EUR|USD|CHF|GBP|Mio|Mrd|Tsd|Prozent|St\u00fcck|Stk|Nutzer|User|Kund|Mitglied|"
+             r"Einwohner|Mitarbeit|Besch\u00e4ftigt|Teilnehm|Download|Follower|Abonnent|Besucher|"
+             r"Patient|F\u00e4lle|Stunden|Tage|Monate|Jahre|Exemplare|Einheiten|Haushalt|Betriebe|"
+             r"Unternehmen|Praxen|Tiere|Personen|Menschen|Studierende|Sch\u00fcler)")
+
 # (Typ, Muster, Nummer der Gruppe mit dem eigentlichen Treffer)
 REGELN = [
     ("EMAIL", re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+"), 0),
@@ -200,6 +233,9 @@ REGELN = [
         r"(?<![\w@.-])(?:(?=[a-z0-9-]*[a-z])[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+"
         r"(?:de|com|io|eu|org|net|ai|app|tech|info|biz|co|at|ch|dev|health|bio)"
         r"(?:/[^\s<>\"'()\[\]{}]*)?(?![\w-])", re.I), 0),
+    # Social-Media-Name ("@musterapp", "@muster.app"): fuehrt so direkt zum
+    # Team wie eine Internetadresse (Version 1.5). Nicht Teil einer E-Mail.
+    ("WEB", re.compile(r"(?<![\w.@+-])@(?=[\w.]*[^\W\d_])\w[\w.]{1,28}\w"), 0),
     # DOI einer eigenen Veroeffentlichung fuehrt direkt zu den Autorinnen
     ("WEB", re.compile(r"\b(?:doi:\s?)?10\.\d{4,9}/[-._;()/:A-Za-z0-9]+", re.I), 0),
     # Telefon nur mit eindeutigem Anzeichen (Vorsatz "Tel." o.ae. oder
@@ -234,9 +270,12 @@ REGELN = [
     ("AKTENZEICHEN", re.compile(r"(?<![\w.,])(?:10|11|20|50|60)\s?(?:19|20)\d{2}\s?\d{3}\s?\d{3}\.\d(?![\d])"), 0),
     ("AKTENZEICHEN", re.compile(r"\bUS\s?\d{1,2}[,.]?\d{3}[,.]?\d{3}(?:\s?[AB]\d)?\b"), 0),
     ("ADRESSE", re.compile(
-        r"\b[A-Z\u00c4\u00d6\u00dc][\w\u00e4\u00f6\u00fc\u00df.-]*" + _STRASSE + r"\s+\d{1,4}(?:\s?[a-zA-Z]\b)?(?:\s?-\s?\d{1,4})?", re.I), 0),
+        # Hausnummer, aber keine Jahreszahl: "Bienenmarkt 2030", "Arbeitsmarkt 2025"
+        r"\b[A-Z\u00c4\u00d6\u00dc][\w\u00e4\u00f6\u00fc\u00df.-]*" + _STRASSE
+        + r"\s+(?!(?:19|20)\d\d(?!\d|\s?[a-zA-Z]\b))\d{1,4}(?:\s?[a-zA-Z]\b)?(?:\s?-\s?\d{1,4})?", re.I), 0),
     ("ADRESSE", re.compile(
-        r"\b(?:D-\s?)?\d{5}\s+[A-Z\u00c4\u00d6\u00dc][\w\u00e4\u00f6\u00fc\u00df]+(?:-[A-Z\u00c4\u00d6\u00dc][\w\u00e4\u00f6\u00fc\u00df]+)?"), 0),
+        r"(?<![\d.,])\b(?:D-\s?)?\d{5}\s+(?!" + _KEIN_ORT + r")"
+        r"[A-Z\u00c4\u00d6\u00dc][\w\u00e4\u00f6\u00fc\u00df]+(?:-[A-Z\u00c4\u00d6\u00dc][\w\u00e4\u00f6\u00fc\u00df]+)?"), 0),
     ("BETRAG", re.compile(
         r"(?<![\w.,])\d{1,3}(?:[.\u00a0 ']\d{3})*(?:,\d{1,2}|,-|,\u2013)?\s?" + _WAEHRUNG + r"(?!\w)"
         r"|(?<![\w.,])\d+(?:,\d{1,2})?\s?" + _WAEHRUNG + r"(?!\w)"
@@ -377,6 +416,19 @@ def leite_schreibweisen_ab(eintraege, text):
             else:
                 neu.append(Eintrag(kandidat, typ, quelle="abgeleitet"))
 
+    def ergaenze(gefunden, typ, vorlage):
+        """Andere Schreibweise, die nicht in der Vorlage steckt
+        (Kompaktform, Abkuerzung): aufnehmen, sobald sie vorkommt."""
+        gefunden = normalisiere_leerraum(gefunden).strip(",;: ")
+        k = schluessel_fuer(gefunden)
+        if len(gefunden) < 2 or k in vorhanden:
+            return
+        vorhanden.add(k)
+        if vorlage.quelle == "wettbewerber":
+            neu.append(Eintrag(gefunden, typ, quelle="wettbewerber", aktiv=vorlage.aktiv))
+        else:
+            neu.append(Eintrag(gefunden, typ, quelle="abgeleitet"))
+
     for e in eintraege:
         if e.typ == "PERSON":
             ohne_titel = _TITEL.sub("", e.text)
@@ -388,7 +440,71 @@ def leite_schreibweisen_ab(eintraege, text):
             ohne_form = _RECHTSFORM.sub("", e.text)
             if ohne_form != e.text:
                 pruefe(ohne_form, "FIRMA", e.text, e)
+        if e.typ in ("FIRMA", "BEGRIFF"):
+            for gefunden in _kompakte_schreibweisen(e.text, text):
+                ergaenze(gefunden, e.typ, e)
+            for gefunden in _abkuerzung_und_langform(e.text, text):
+                ergaenze(gefunden, e.typ, e)
     return eintraege + neu
+
+
+def _kompakte_schreibweisen(name, text):
+    """Wie "Muster-App" ohne Bindestrich und Leerzeichen im Text steht:
+    "@musterapp", "#MusterApp", "musterapp.de" (Version 1.5: der
+    Instagram-Name verriet das Projekt). Nur fuer Namen aus mehreren Teilen
+    und ab 5 Buchstaben, sonst traefe es gewoehnliche Woerter."""
+    ohne_form = _RECHTSFORM.sub("", name)
+    funde = []
+    for basis in {name, ohne_form}:
+        kompakt = kompaktform(basis)
+        if len(kompakt) < 5 or not re.search(r"\w[\s." + _STRICHE_KLASSE + r"]+\w", basis):
+            continue
+        m = re.search(r"(?<![^\W_])" + re.escape(kompakt) + r"(?![^\W_])", text, re.I)
+        if m and m.group(0) not in funde:
+            funde.append(m.group(0))
+    return funde
+
+
+def _initialen(text):
+    """Anfangsbuchstaben der gross geschriebenen Wortteile:
+    "Zentrum für Gründung Nord-Ost" -> "ZGNO"."""
+    return "".join(t[0] for t in re.split(r"[\s/&" + _STRICHE_KLASSE + r"]+", text)
+                   if t and t[0].isupper())
+
+
+def _passt_zur_abkuerzung(abkuerzung, langform):
+    """True, wenn die Grossbuchstaben der Abkuerzung der Reihe nach unter
+    den Anfangsbuchstaben der Langform stehen ("ZfG" zu "Zentrum für
+    Gründung"). Verhindert, dass ein beliebiger Klammerzusatz ("siehe
+    Anlage 3") als Langform gilt."""
+    buchstaben = [z for z in abkuerzung if z.isupper()]
+    if len(buchstaben) < 2:
+        return False
+    rest = iter(_initialen(langform))
+    return all(any(b == i for i in rest) for b in buchstaben)
+
+
+_ABKUERZUNG = re.compile(r"^[A-Z\u00c4\u00d6\u00dc][A-Za-z\u00c4\u00d6\u00dc\u00e4\u00f6\u00fc&.-]{1,11}$")
+
+
+def _abkuerzung_und_langform(name, text):
+    """Steht hinter einem Namen in Klammern seine Langform oder seine
+    Abkuerzung ("ZfG (Zentrum für Gründung)", "Zentrum für Gründung
+    (ZfG)"), ist das dieselbe Einrichtung und wird ebenso ersetzt
+    (Version 1.5: die ausgeschriebene Foerdereinrichtung blieb stehen)."""
+    funde = []
+    vorne = r"(?<!\w)" + _kern_muster(name) + r"\s*\(\s*"
+    if _ABKUERZUNG.match(name):
+        for m in re.finditer(vorne + r"([^()\n]{5,120}?)\s*\)", text):
+            lang = m.group(1)
+            if len(lang.split()) >= 2 and lang[0].isupper() and _passt_zur_abkuerzung(name, lang):
+                funde.append(lang)
+    elif len(name.split()) >= 2:
+        for m in re.finditer(vorne + r"([^()\s]{2,12})\s*\)", text):
+            kurz = m.group(1)
+            if _ABKUERZUNG.match(kurz) and _passt_zur_abkuerzung(kurz, name):
+                funde.append(kurz)
+    return funde
 
 
 # ============================================================
@@ -492,6 +608,8 @@ def vergib_platzhalter(eintraege, vorhandene=None, text=None):
 def _ist_teil_von(kurz, lang):
     if schluessel_fuer(kurz) == schluessel_fuer(lang) or len(kurz) >= len(lang):
         return False
+    if kompaktform(kurz) == kompaktform(lang):      # "musterapp" gehoert zu "Muster-App"
+        return True
     return re.search(r"(?<!\w)" + re.escape(schluessel_fuer(kurz)) + r"(?!\w)", schluessel_fuer(lang)) is not None
 
 
@@ -499,9 +617,22 @@ def _ist_teil_von(kurz, lang):
 # Ersetzen
 # ============================================================
 
+_STRICH_IM_MUSTER = "[" + _STRICHE_KLASSE + "\u00ad]\\s*"
+
+
+def _kern_muster(begriff):
+    """Suchmuster fuer einen Begriff ohne Wortgrenzen: Zeilenumbruch oder
+    geschuetztes Leerzeichen zwischen den Woertern, jede Art Bindestrich und
+    ein Zeilenumbruch hinter dem Bindestrich ("Muster-" / "App")."""
+    woerter = []
+    for wort in normalisiere_leerraum(str(begriff).replace("\u00ad", "")).split(" "):
+        teile = re.split("[" + _STRICHE_KLASSE + "]", wort)
+        woerter.append(_STRICH_IM_MUSTER.join(re.escape(t) for t in teile))
+    return r"\s+".join(woerter)
+
+
 def _begriff_als_muster(begriff, gross_klein_egal=None, genitiv=False):
-    woerter = [re.escape(w) for w in normalisiere_leerraum(begriff).split(" ")]
-    kern = r"\s+".join(woerter)   # Zeilenumbruch/geschuetztes Leerzeichen mitten im Namen zulassen
+    kern = _kern_muster(begriff)
     if genitiv:
         kern += "s?"              # "Mustermanns", "Kiels"
     if gross_klein_egal is None:
@@ -634,6 +765,56 @@ def baue_rueckuebersetzer(eintraege):
     return Ersetzer(PLATZHALTER_MUSTER, ersatz_fn)
 
 
+# ---------- Dateinamen (Version 1.5) ----------
+#
+# "Ideenpapier_Muster-App.pdf" verraet den Projektnamen schon, bevor jemand
+# die Datei oeffnet. Der Dateiname bekommt dieselben Platzhalter wie der Text,
+# ohne Umschreibung (Doppelpunkt ist in Windows-Dateinamen verboten).
+# Unterstriche gelten dabei als Leerzeichen, sonst traefe "Muster" in
+# "Antrag_Muster" wegen der Wortgrenze nicht.
+
+_VERBOTEN_IM_DATEINAMEN = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
+
+
+def _ersetze_im_dateinamen(name, muster, ersatz):
+    such = name.replace("_", " ")          # gleiche Laenge: Positionen passen
+    teile, pos = [], 0
+    for m in muster.finditer(such):
+        neu = ersatz(m)
+        if neu is None:
+            continue
+        teile += [name[pos:m.start()], _VERBOTEN_IM_DATEINAMEN.sub("-", neu)]
+        pos = m.end()
+    return "".join(teile) + name[pos:]
+
+
+def anonymer_dateiname(name, eintraege):
+    """Dateiname ohne Endung, ersetzte Begriffe darin als Platzhalter:
+    "Ideenpapier_Muster-App" -> "Ideenpapier_[BEGRIFF_1]"."""
+    aktive = [e for e in eintraege if e.aktiv and e.platzhalter]
+    nach_text = {schluessel_fuer(e.text): e for e in aktive}
+    muster = _muster_fuer_begriffe([(e.text, e.typ) for e in aktive],
+                                   genitiv_typen=("PERSON", "ORT", "FIRMA"))
+
+    def ersatz(m):
+        e, anhang = _eintrag_zum_treffer(nach_text, m.group(0))
+        return (e.platzhalter + anhang) if e else None
+
+    return _ersetze_im_dateinamen(name, muster, ersatz)
+
+
+def dateiname_zurueck(name, rueckuebersetzer):
+    """Gegenstueck fuer den Rueckweg: "Ideenpapier_[BEGRIFF_1]" ->
+    "Ideenpapier_Muster-App". Zaehlt nicht mit (eigener Zaehler)."""
+    eigener = Ersetzer(rueckuebersetzer.muster, rueckuebersetzer.ersatz_fn)
+
+    def ersatz(m):
+        original = eigener.ersatz(m)
+        return None if original == m.group(0) else original
+
+    return _ersetze_im_dateinamen(name, eigener.muster, ersatz)
+
+
 def ersetze_in_segmenten(segmente, trenner, ersetzer, weich=None, ersatz_ans_ende=False):
     """
     Ersetzt Treffer in einem Text, der auf mehrere Stuecke verteilt ist --
@@ -658,7 +839,7 @@ def ersetze_in_segmenten(segmente, trenner, ersetzer, weich=None, ersatz_ans_end
     karte = []   # je Zeichen des Suchtexts: (segment, position) oder None fuer Trenner
     for i, seg in enumerate(segmente):
         nutzbar = len(seg)
-        if weich and weich[i] and seg.endswith("-"):
+        if weich and weich[i] and seg[-1:] in TRENNSTRICHE:
             nutzbar -= 1
         for j in range(nutzbar):
             zeichen.append(seg[j])
@@ -839,8 +1020,7 @@ def finde_reste(text, eintraege, max_fundstellen=30):
     for e in aktive:
         if len(e.text) < 4:
             continue
-        woerter = [re.escape(w) for w in e.text.split(" ")]
-        for m in re.finditer(r"\w*" + r"\s+".join(woerter) + r"\w*", text, re.I):
+        for m in re.finditer(r"\w*" + _kern_muster(e.text) + r"\w*", text, re.I):
             wort = normalisiere_leerraum(m.group(0))
             if schluessel_fuer(wort) == schluessel_fuer(e.text) or wort.casefold() in gesehen:
                 continue
@@ -1024,6 +1204,84 @@ def verbinde_ueberlappende_ideen(eintraege, text):
             neu.append(Eintrag(verbunden, "IDEE", quelle="abgeleitet", umschreibung=", ".join(teile)))
         i = j
     return eintraege + neu
+
+
+# ---------- Abschnitte ohne Geschaeftsidee (Version 1.5) ----------
+#
+# Im ersten echten Antrag meldete das Modell die Haelfte seiner Stellen in
+# Team, Markteintritt, Finanz- und Mittelplanung (Teamkultur, Kostenarten,
+# Messebesuche). Dort steht selten, wie die Loesung funktioniert; ersetzt
+# fehlt der Text aber der Bewertung. Solche Stellen kommen deshalb ohne
+# Haekchen in die Liste. Erkannt wird der Abschnitt an nummerierten
+# Ueberschriften ("2 Team", "3.3 Finanzplanung"); Unterabschnitte ohne
+# eigenes Stichwort erben vom Hauptabschnitt ("2.1 <Name>" gehoert zu Team).
+
+_ABSCHNITT_OHNE_IDEE = re.compile(
+    r"\b(?:team\w*|gr(?:\u00fc|ue)nder\w*|gr(?:\u00fc|ue)ndungsteam|lebensl(?:\u00e4|ae)uf\w*|"
+    r"qualifikation\w*|finanz\w*|financ\w*|funding|mittelplanung|kostenplan\w*|ausgaben\w*|"
+    r"budget\w*|markteintritt\w*|go-to-market|marketing\w*|vertrieb\w*|vermarktung\w*|sales|"
+    r"gesellschafts\w*|organisation\w*|organization\w*|rechtsform\w*|coaching\w*|mentoring\w*)\b",
+    re.I)
+_UEBERSCHRIFT_NR = re.compile(r"^[ \t]*(\d{1,2}(?:\.\d{1,2}){0,3})\.?[ \t]+([^\W\d_][^\n]{1,79})$", re.M)
+
+
+def _ist_ueberschrift(titel):
+    """Nummerierte Zeile, die wie eine Ueberschrift aussieht: kurz, gross
+    geschrieben, ohne Satzzeichen am Ende, ohne Ziffern (Fussnoten haben
+    meist Jahreszahlen oder Seiten) und ohne Punktreihe (Inhaltsverzeichnis)."""
+    titel = titel.strip()
+    return (bool(titel) and titel[0].isupper() and len(titel.split()) <= 10
+            and not re.search(r"\d|\.\.|\u2026|[.,;:!?]$", titel))
+
+
+def _folgt_auf(vorige, nummer):
+    """Passt die Nummer in die Gliederung? 1, 1.1, 1.2, 2, 2.1, ... -- eine
+    Fussnote "7 Studie ..." mitten in Abschnitt 2 passt nicht."""
+    if vorige is None:
+        return nummer[0] <= 2 and len(nummer) <= 2
+    if nummer[0] == vorige[0]:
+        return len(nummer) >= 2 and nummer > vorige
+    return nummer[0] == vorige[0] + 1 and all(x == 1 for x in nummer[1:])
+
+
+def abschnitte_ohne_idee(text):
+    """Bereiche (start, ende) des Textes, die zu Abschnitten wie Team,
+    Markteintritt, Finanz- oder Mittelplanung gehoeren."""
+    bereiche, vorige, oben, beginn = [], None, {}, None
+    for m in _UEBERSCHRIFT_NR.finditer(text):
+        nummer = tuple(int(x) for x in m.group(1).split("."))
+        if not _ist_ueberschrift(m.group(2)) or not _folgt_auf(vorige, nummer):
+            continue
+        vorige = nummer
+        eigenes = bool(_ABSCHNITT_OHNE_IDEE.search(m.group(2)))
+        if len(nummer) == 1:
+            oben[nummer[0]] = eigenes
+        ohne = eigenes or oben.get(nummer[0], False)
+        if ohne and beginn is None:
+            beginn = m.start()
+        elif not ohne and beginn is not None:
+            bereiche.append((beginn, m.start()))
+            beginn = None
+    if beginn is not None:
+        bereiche.append((beginn, len(text)))
+    return bereiche
+
+
+def ideen_ausserhalb_nur_vorschlagen(eintraege, text):
+    """Stellen der Geschaeftsidee, die NUR in Abschnitten wie Team oder
+    Finanzplanung stehen, ohne Haekchen und als Vorschlag kennzeichnen.
+    Steht eine Stelle auch anderswo, bleibt sie angehakt."""
+    bereiche = abschnitte_ohne_idee(text)
+    if not bereiche:
+        return eintraege
+    for e in eintraege:
+        if e.typ != "IDEE" or not e.aktiv:
+            continue
+        stellen = [m.start() for m in _muster_fuer_begriffe([e.text]).finditer(text)]
+        if stellen and all(any(a <= p < b for a, b in bereiche) for p in stellen):
+            e.aktiv = False
+            e.quelle = "ki_vorschlag"
+    return eintraege
 
 
 _HAUSNUMMER_REST = re.compile(r"\[ADRESSE_\d+[A-Z]?\]\s+\d{1,4}(?:\s?[a-zA-Z])?(?!\w|[.,]\d)")
