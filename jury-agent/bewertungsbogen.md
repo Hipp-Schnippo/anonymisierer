@@ -14,7 +14,7 @@ Das Feedback hat zwei Teile. **Teil A** geht an das Gründungsteam und ist
 aus Sicht des Gründungsberaters geschrieben. **Teil B** ist nur für den
 Berater und wird vor der Weitergabe entfernt. In Teil A keine
 Vermutungen über `[IDEE_n]` und keine Hinweise auf die Anonymisierung
-(„?“-Kriterien dort neutral formulieren: „Bitte prüfen Sie, ob …“).
+(„?“-Kriterien dort neutral formulieren: „Bitte prüft, ob …“).
 
 ---
 
@@ -69,7 +69,7 @@ Wettbewerber, die im Antrag fehlen: …
 | Wachstum, Break-even | … | … |
 | Mittel ≤ Förderhöchstbetrag | … | … |
 
-### 7. Fragen, auf die Sie sich vorbereiten sollten
+### 7. Fragen, auf die ihr euch vorbereiten solltet
 5–8 kritische Fragen von Gutachtern oder Jury, je mit Hinweis, was eine
 gute Antwort enthält.
 

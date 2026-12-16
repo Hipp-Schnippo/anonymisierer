@@ -13,8 +13,8 @@
 6. Eigenes Marktwissen ja; die Jury recherchiert Markt und Wettbewerb
    selbst. → `marktrecherche.md`.
 7. Zwei Testanträge vorhanden.
+8. Ansprache: Du-Form (Team „ihr“, Einzelgründung „du“).
 
 ## Noch offen
-- Ansprache der Gründer: „Sie“ oder „ihr/du“? (derzeit „Sie“)
 - Nach den Testläufen: Ist die Jury streng genug, zu streng, zu lang?
 - Später: Gründungsstipendium SH (Handlungsleitfaden, WTSH-Vorlage).
