@@ -9,9 +9,9 @@
 ### 1. Gesamteinschätzung
 - **Voraussichtliches Votum in dieser Fassung:** Keine Förderempfehlung
   (nach Überarbeitung ist „Nachbesserung“ bis „Förderempfehlung“ erreichbar)
-- **In zwei Sätzen:** Sie adressieren ein echtes, teures Problem in einer
+- **In zwei Sätzen:** Ihr adressiert ein echtes, teures Problem in einer
   klar umrissenen Zielgruppe. Aus meiner Sicht fehlt aber die Brücke von
-  Ihrer Technik zum Geschäft: Nutzen, Preis, Vertrieb und Umsatzplanung
+  eurer Technik zum Geschäft: Nutzen, Preis, Vertrieb und Umsatzplanung
   sind nicht hergeleitet, und die Sachmittel liegen über dem Höchstbetrag.
 - **Die drei wichtigsten Baustellen:** 1. Sachausgaben auf 30.000 €
   kürzen. 2. Den roten Faden vom Nutzen zum Umsatz neu aufbauen.
@@ -38,7 +38,7 @@
 
 Die Kette reißt beim Preis: Ohne bezifferten Nutzen ist der Preis nicht
 begründet, und ohne Vertriebsweg sind die Mengen nicht begründet. Ich
-empfehle, mit einer Nutzenrechnung pro Kuh zu beginnen und alles Weitere
+empfehle euch, mit einer Nutzenrechnung pro Kuh zu beginnen und alles Weitere
 daraus abzuleiten.
 
 ### 4. Bewertung nach den Kriterien der Begutachtung
@@ -71,12 +71,12 @@ daraus abzuleiten.
 | Mittelplanung | 38.000 € > 30.000 € | **Verstoß** |
 | Break-even, Finanzierung | fehlen | Pflichtinhalt 3.3 |
 
-### 7. Fragen, auf die Sie sich vorbereiten sollten
-1. Was messen Sie besser als [FIRMA_1], und wie gut?
+### 7. Fragen, auf die ihr euch vorbereiten solltet
+1. Was messt ihr besser als [FIRMA_1], und wie gut?
 2. Wer hat bisher gesagt, dass er 25 € pro Kuh zahlt?
 3. Wer verkauft, während [PERSON_1] entwickelt?
-4. Wie kommen Sie in Jahr 2 auf 2.000 Kunden?
-5. Wie finanzieren Sie sich nach den 12 Monaten?
+4. Wie kommt ihr in Jahr 2 auf 2.000 Kunden?
+5. Wie finanziert ihr euch nach den 12 Monaten?
 
 ### 8. Empfehlungen nach Priorität
 1. (muss) Sachausgaben ≤ 30.000 €.

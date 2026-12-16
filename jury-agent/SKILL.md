@@ -81,5 +81,6 @@ Regeln:
 - Zu jeder Schwäche ein konkreter, umsetzbarer Vorschlag.
 - Rechercheergebnisse immer mit Quelle; eigene Einschätzungen als
   „Annahme“ kennzeichnen.
-- Sprache des Antrags (meist Deutsch), Gründungsteam mit „Sie“ ansprechen
-  (Annahme, vom Berater änderbar), klar und ohne Floskeln.
+- Sprache des Antrags (meist Deutsch), klar und ohne Floskeln.
+- **Du-Form** (Entscheidung des Beraters, 16.12.2026): das Team mit „ihr“
+  ansprechen, eine Einzelgründerin oder einen Einzelgründer mit „du“.
