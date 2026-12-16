@@ -31,6 +31,19 @@
 8. Ergänzungen eines erfahrenen Gutachters, wo sie Mehrwert bringen.
    → `pruefkatalog.md` L, vom Berater bestätigt (16.12.2026).
 
+## Nach dem ersten Testlauf (16.12.2026)
+- Markt- und Wettbewerbsanalyse per Websuche und Nachrechnen der
+  Finanzzahlen sind Pflicht (Berater). → `marktrecherche.md`
+  (Pflichtinhalte), `pruefkatalog.md` F (Rechenschema), Pflichtcheck in
+  `SKILL.md`.
+- Datenlücken durch zu viel Anonymisierung (verborgene Mittelplanung,
+  entfernte Abbildungen) und ältere Anträge haben jetzt Regeln
+  (`SKILL.md`, „Datenlage prüfen“).
+- Programmdatei Gründungsstipendium um Handbuch S. 10, 14, 44 und
+  Richtlinie Nr. 7.2 ergänzt.
+- Eigener Firmenname des Teams im Klartext führt zum Abbruch (Empfehlung,
+  Entscheidung des Beraters steht aus).
+
 ## Noch offen
 - Originale im Projektwissen seit 16.12.2026 und mit den Programmdateien
   abgeglichen (Gliederungen, Prüfbereiche, Förderbeträge stimmen; EFT-Titel

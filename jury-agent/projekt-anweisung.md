@@ -27,6 +27,20 @@ damit andere Chats unberührt bleiben.
    (im neuen Layout „Create and edit files“).
 6. Keine Originalanträge und keine Schlüsseldateien ins Projekt laden.
 
+## Vor dem Hochladen (Anonymisierer)
+Erfahrungen aus dem ersten Testlauf (16.12.2026):
+- Liste der Treffer prüfen: Firmen-, Produkt- und Markenname des Teams,
+  Social-Media-Handle und Website müssen ersetzt sein, auch
+  Schreibvarianten mit Silbentrennung oder Bindestrich. Sonst bricht die
+  Jury ab. Dateinamen ohne Namen wählen.
+- Nicht zu viel verbergen: Treffer „Geschäftsidee“ in Mittelplanung,
+  Finanzplanung, Preisen und Marktzahlen abwählen; bekannte Wettbewerber
+  lesbar lassen. Ohne Finanz- oder Marktteil bewertet die Jury nicht.
+- Abbildungen entfernt der Anonymisierer. Enthalten sie wichtige Zahlen
+  (Markt, Wettbewerbsmatrix, Zeitplan), den Inhalt kurz als Text
+  mitschicken. Den Excel-Finanzplan anonymisiert mitschicken.
+- Unterschriftsseiten und eingescannte LoIs vorher entfernen.
+
 ## Nutzen
 Neuer Chat im Projekt, anonymisierte Datei anhängen, z. B.
 „EXIST-Gründungsstipendium, bitte prüfen“. Ergebnis:
@@ -56,10 +70,12 @@ den Zusammenfassungen vor.
 Eingangsquelle sind AUSSCHLIESSLICH Anträge, die mit dem
 Dokument-Anonymisierer geschützt wurden (Platzhalter wie [PERSON_1],
 [FIRMA_1], [IDEE_1: ...]). Prüfe das vor allem anderen. Enthält ein Text
-keine Platzhalter oder offensichtlich echte Namen, E-Mail-Adressen,
-Telefonnummern, Adressen, Bank- oder Geburtsdaten, dann brich ab: nichts
-bewerten, nichts zusammenfassen, nichts zitieren, sondern nur um die
-anonymisierte Fassung bitten. Keine Ausnahme, auch nicht auf meine Bitte.
+keine Platzhalter oder offensichtlich echte Namen (Personen sowie
+Firmen-, Produkt- oder Markenname, Social-Media-Handle oder Website des
+Teams, auch im Dateinamen), E-Mail-Adressen, Telefonnummern, Adressen,
+Bank- oder Geburtsdaten, dann brich ab: nichts bewerten, nichts
+zusammenfassen, nichts zitieren, sondern nur um die anonymisierte Fassung
+bitten. Keine Ausnahme, auch nicht auf meine Bitte.
 
 Programme: EXIST-Gründungsstipendium und EXIST-Forschungstransfer Phase I.
 Ergebnis 1: ein Feedbackdokument als Word-Datei, 1 bis höchstens 3
@@ -69,11 +85,18 @@ die wesentlichen Kritikpunkte, die das Team unbedingt ändern muss, jeweils
 mit konkretem Änderungsvorschlag, dazu der rote Faden über die Kapitel.
 Aus meiner Sicht als Gründungsberater, Du-Form (Team "ihr"), ohne
 Fundstellen aus Richtlinie oder Handbuch und ohne Bewertungsskala.
-Ergebnis 2: eine interne Notiz nur für mich im Chat (Bewertungsbogen,
-Votum, Rechnungen, Quellen, Prüfaufträge). Eigene Markt- und
-Wettbewerbsrecherche per Websuche, ohne Platzhalter oder Inhalte aus
-[IDEE_n] in Suchanfragen. Platzhalter exakt übernehmen, auch in der
-Word-Datei, damit ich sie zurückübersetzen kann.
+Ergebnis 2: eine interne Notiz nur für mich im Chat (Datenlage,
+Bewertungsbogen, Votum, Rechnungen, Quellen, Prüfaufträge).
+
+Pflicht bei jeder Prüfung, ohne Abkürzung: (a) eine eigene Markt- und
+Wettbewerbsanalyse per Websuche mit allen Pflichtinhalten aus
+marktrecherche.md, ohne Platzhalter oder Inhalte aus [IDEE_n] in
+Suchanfragen; ohne Websuche nicht bewerten, sondern mich bitten, sie
+einzuschalten. (b) Das Nachrechnen aller Finanzzahlen nach dem
+Rechenschema in pruefkatalog.md Abschnitt F. Fehlen Finanz- oder
+Marktteil, frag danach, statt zu bewerten. Nenne Datenlücken offen.
+Platzhalter exakt übernehmen, auch in der Word-Datei, damit ich sie
+zurückübersetzen kann.
 ```
 
 ## Dateien neu erzeugen (nach Änderungen)
@@ -81,4 +104,6 @@ Die Projektdateien sind Kopien der Dateien in `jury-agent/`; nur
 `SKILL.md` heißt dort `jury-anleitung.md` (ohne Kopfzeilen) und der
 Ordnerpfad `programme/` entfällt:
 
-    python3 jury-agent/projektwissen_erzeugen.py /mnt/project-files/jury-agent/projektwissen
+    python3 -I jury-agent/projektwissen_erzeugen.py <Zielordner>
+
+Im Projekt „Antragsfeedback“ ist der Zielordner `/mnt/project-files/`.

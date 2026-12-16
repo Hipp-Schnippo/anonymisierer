@@ -164,6 +164,9 @@ Stärke: Das Coaching ist mit 5.000 € richtig angesetzt.
 
 **Interne Notiz für den Berater, nicht weitergeben**
 
+0. **Datenlage:** keine Reste der Anonymisierung; keine Datenlücken (der
+   erfundene Antrag liegt vollständig als Text vor, ohne Abbildungen und
+   Anlagen). Am Original prüfen: nichts.
 1. **Programm und Votum:** Gründungsstipendium (Ideenpapier in vier
    Teilen). Votum in dieser Fassung: keine Förderempfehlung
    (Sachausgaben über Höchstbetrag, Umsetzung nicht hergeleitet). Mit
@@ -190,14 +193,16 @@ Stärke: Das Coaching ist mit 5.000 € richtig angesetzt.
 
 4. **Verknüpfungskette:** Technologie ●○○, Nutzen ●●○, Segment ●●○,
    Preis ●○○, Vertrieb ●○○, Finanzen ●○○. Sie reißt beim Preis.
-5. **Zahlencheck:** 5.000.000 € / 25 € = 200.000 Kühe; / 2.000 Kunden =
+5. **Zahlencheck** (im echten Lauf alle elf Schritte des Rechenschemas
+   als Tabelle; hier nur die wichtigsten): 5.000.000 € / 25 € = 200.000 Kühe; / 2.000 Kunden =
    100 Kühe je Betrieb (nur die Mindestgröße). 200.000 von rund 3,5–4 Mio.
    Milchkühen (Annahme) ≈ 5 %. Umsatz ×100 von Jahr 1 auf 2, Kosten nur
    ×4,5: keine Vertriebskosten eingeplant. Sachausgaben 38.000 € >
    30.000 €.
-6. **Markt und Wettbewerb:** im echten Lauf Tabelle mit Quellen
-   (z. B. Milchkuhbestand nach Destatis, Anbieter von Sensorhalsbändern,
-   Pedometern und Kamerasystemen mit Preisen).
+6. **Markt und Wettbewerb:** im echten Lauf das Rechercheprotokoll mit
+   allen neun Pflichtinhalten und Quellen (z. B. Milchkuhbestand nach
+   Destatis, Anbieter von Sensorhalsbändern, Pedometern und
+   Kamerasystemen mit Preisen und Funktionen).
 7. **Prüfaufträge:** zu 1.1 [IDEE_1], [IDEE_2]: Ist das Verfahren neu
    gegenüber Bewegungs- und Sensorsystemen am Markt, und ist es
    patentfähig? Liegt der Vorteil im Verfahren oder nur in der

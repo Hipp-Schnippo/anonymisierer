@@ -71,7 +71,7 @@ ohne Vertriebskosten; Arbeitsplan ohne Marktmeilensteine.
 - Gibt es Belege aus Kundengesprächen (Anzahl, Ergebnisse, LoIs, Piloten)?
 
 ## D. Markt und Wettbewerb
-(Mit eigener Recherche nach `marktrecherche.md` abgleichen.)
+(Pflicht: eigene Recherche nach `marktrecherche.md`, alle Pflichtinhalte.)
 - Marktgröße: Top-down (TAM/SAM/SOM) **und** Bottom-up (Kunden × Preis)?
   Quellen genannt und aktuell? Passt der adressierbare Markt zur
   Zielgruppe oder ist er künstlich aufgebläht?
@@ -90,18 +90,62 @@ ohne Vertriebskosten; Arbeitsplan ohne Marktmeilensteine.
 - Skalierbarkeit: Wächst der Umsatz schneller als die Kosten?
 - Abhängigkeiten (ein Großkunde, ein Lieferant, eine Plattform)?
 
-## F. Finanzzahlen
-- Umsatzplanung: Preis × Menge nachrechnen; Mengenannahmen begründet?
-- Wachstum realistisch (Verdopplungen jedes Jahr ohne Vertriebspersonal?)
-- Kostenplanung vollständig: Personal (inkl. Gründer-Gehälter nach der
-  Förderung), Material, Vertrieb, Miete, Zertifizierung, Rücklagen?
-- Break-even: wann, und passt er zur Finanzierung?
-- Finanzierungskonzept nach der Förderung: Anschlussförderung
-  (z. B. EXIST-FT Phase II, Seed-Fonds), Business Angels, Umsätze?
-  Lücke zwischen Förderende und erstem Umsatz benannt?
-- Mittelplanung der Förderung: innerhalb der Höchstbeträge, sinnvoll
-  begründet, passend zum Arbeitsplan?
-- Zahlen in Text, Tabellen und Anhang widerspruchsfrei?
+## F. Finanzzahlen: Pflicht-Rechenschema
+Vorgabe des Beraters (16.12.2026): Die Finanzzahlen werden bei **jeder**
+Prüfung nachgerechnet, Schritt für Schritt nach diesem Schema. Jeder
+Schritt steht mit Rechnung und Ergebnis in der internen Notiz
+(plausibel / fraglich / falsch / nicht prüfbar, weil …). Ins Dokument
+kommt nur, was einen Kritikpunkt trägt.
+
+1. **Zahlen erfassen:** je Jahr eine Tabelle mit Kunden bzw. Nutzern oder
+   Einheiten (Anfang, Ende, Durchschnitt), Preisen, Umsatz nach Erlösart,
+   Kosten nach Arten, Personal (Köpfe, Vollzeitstellen), Ergebnis. Quellen
+   im Antrag: Text, Tabellen, Abbildungen, Excel-Finanzplan. Was fehlt,
+   ist eine Datenlücke oder ein Mangel des Antrags (Pflichtinhalt laut
+   Programmdatei).
+2. **Rechnerisch richtig?** Zeilen- und Spaltensummen, Ergebnis, Steuern
+   (Freibetrag, Verlustvortrag aus den Vorjahren), Begriffe (z. B. kein
+   „negatives Fremdkapital“), Rundungen.
+3. **Umsatz = Preis × Menge, je Jahr:** bei Abos Durchschnittsbestand ×
+   Monatspreis × 12, nicht Endbestand. Aus dem Durchschnittserlös je
+   Kunde zurückrechnen, welcher Anteil zahlen bzw. welcher Preismix
+   gelten muss, und mit den Vergleichswerten aus der Recherche abgleichen.
+4. **Mengen hergeleitet?** Aus Vertriebsweg, Kapazität oder
+   Marketingbudget ÷ Kundengewinnungskosten, mit Abwanderung.
+   Marktanteil am Bottom-up-Markt aus `marktrecherche.md` ausrechnen.
+   Wachstum je Jahr: Wodurch? (Warnsignal: Verdopplung ohne
+   Vertriebspersonal.)
+5. **Kosten vollständig?** Variable Kosten je Einheit (z. B. Cloud,
+   KI-Schnittstellen, Speicher, Zahlungsgebühren, Material, Provision);
+   Personal je Vollzeitstelle inkl. Arbeitgeberanteil (rund 20 %,
+   Annahme) und Gründergehälter nach der Förderung; Vertrieb und
+   Marketing; Miete, Versicherung, Zertifizierung, Schutzrechte,
+   Steuerberatung; Rücklagen.
+6. **Deckungsbeitrag und Break-even:** Deckungsbeitrag je Einheit positiv?
+   Break-even-Menge = Fixkosten ÷ Deckungsbeitrag; in welchem Monat bzw.
+   Jahr wird er erreicht, passt das zur Planung?
+7. **Liquidität:** Überschlag je Monat ab Förderende (bzw. ab Gründung)
+   bis zum Break-even, mindestens 24 Monate. Tiefster Kontostand =
+   Kapitalbedarf. Deckt ihn das Finanzierungskonzept (Quelle, Betrag,
+   Zeitpunkt, realistisch)?
+8. **Fördermittel getrennt:** Stipendien, Sach- und Coachingmittel sind
+   keine Umsätze des Unternehmens; beim Gründungsstipendium verwaltet die
+   Hochschule die Mittel. Mittelplanung innerhalb der Höchstbeträge, nur
+   förderfähige Posten, je mit Bezug zum Arbeitsplan (Programmdatei).
+   Andere Förderungen: Obergrenzen und Überschneidungen beachten.
+9. **Planungshorizont:** wie in der Programmdatei vorgegeben
+   (Gründungsstipendium: mindestens bis Break-even und 3 Jahre nach
+   Förderende; Forschungstransfer: 5 Jahre nach Gründung in
+   Jahresscheiben mit Investitions-, GuV- und Liquiditätsplan).
+10. **Empfindlichkeit:** Was passiert bei halbem Anteil Zahlender, halbem
+    Wachstum oder doppelten Kundengewinnungskosten? Reicht die
+    Finanzierung dann noch?
+11. **Widerspruchsfrei?** Dieselben Zahlen in Text, Tabellen, Abbildungen,
+    Excel und Mittelplanung (siehe K).
+
+Fehlen die Finanzzahlen ganz (nicht mitgeschickt oder vollständig
+verborgen), wird nicht bewertet, sondern danach gefragt (Hauptanweisung,
+Datenlage).
 
 ## G. Team
 - Fachlich-technische Kompetenz für den Kern der Entwicklung?
@@ -131,6 +175,8 @@ ohne Vertriebskosten; Arbeitsplan ohne Marktmeilensteine.
   Seitenlimit und Richtwerte je Kapitel eingehalten?
 - Für fachfremde Gutachter verständlich? Fachjargon erklärt?
 - Widersprüche zwischen Abschnitten: siehe K.
+- Zeitplan aktuell: Passen Förderbeginn und Jahreszahlen zum geplanten
+  Einreichungstermin (Regeln in der Programmdatei)?
 
 ## K. Konsistenz über die Kapitel (roter Faden)
 Wunsch des Beraters (16.12.2026): Der Antrag muss einen logischen Faden
@@ -203,6 +249,11 @@ jedem Antrag prüfen:
 - „Wir haben keine Konkurrenz.“
 - Marktgröße nur als Weltmarkt in Milliarden.
 - Hockeystick-Umsatz ohne Vertriebskosten.
+- Fördermittel als Einnahme in der GuV des Unternehmens.
+- Abo-Umsatz aus dem Endbestand statt aus dem Durchschnittsbestand.
+- Keine variablen Kosten, obwohl jede Nutzung Kosten erzeugt (Cloud, KI).
+- Marktzahl aus einer Kategorie, die die zahlenden Kunden gar nicht
+  enthält.
 - Team rein technisch, BWL „wird später ergänzt“.
 - Arbeitsplan = Liste von Tätigkeiten ohne Ergebnisse.
 - Firma ist schon gegründet oder Geschäft schon aufgenommen (Ausschluss

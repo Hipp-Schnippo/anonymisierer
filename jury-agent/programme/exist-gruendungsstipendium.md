@@ -57,22 +57,50 @@ ist zulässig.
   Innovationsgehalt im Vergleich zum Stand der Technik (S. 21).
 
 ## K.-o.-Voraussetzungen
-- 1 bis 3 Stipendiatinnen/Stipendiaten; Studierende nur ausnahmsweise
-  (S. 14). Hochschulabschluss höchstens 5 Jahre her (S. 14).
+Abgeglichen mit Handbuch und Richtlinie am 16.12.2026.
+- 1 bis 3 Stipendiatinnen/Stipendiaten; Teams mehrheitlich aus
+  Studierenden nur ausnahmsweise (S. 14). Hochschulabschluss bzw.
+  wissenschaftliche Tätigkeit höchstens 5 Jahre her; **pro Team eine
+  Ausnahme** (eine Person mit Berufsabschluss oder mit älterem
+  Abschluss). Eine erfolgreiche Teilnahme an EXIST Women gilt als
+  wissenschaftliche Tätigkeit und gleicht einen älteren Abschluss aus
+  (S. 14).
 - Antrag über Hochschule/Forschungseinrichtung in Deutschland, die in ein
   Gründungsnetzwerk eingebunden ist (S. 8, 16).
 - Mentorin/Mentor: fest angestellte Hochschullehrkraft oder
   Arbeitsgruppenleitung mit unterschriebener Erklärung (S. 16).
-- Ausschlüsse (S. 14): paralleles Stipendium oder Beschäftigung zur
-  Finanzierung des Lebensunterhalts; Nebentätigkeit über 20 Std./Monat;
-  Produktentwicklung im Auftrag oder unmittelbaren Interesse Dritter;
-  Kapitalgesellschaft schon zu Projektbeginn gegründet.
+- Ausschlüsse (S. 14, Richtlinie Nr. 4.1):
+  - gleichzeitig ein anderes Stipendium, ein aktives
+    Beschäftigungsverhältnis oder eine andere Förderung des
+    Lebensunterhalts (ruhendes Arbeitsverhältnis ist zulässig);
+  - bezahlte Nebentätigkeit über 20 Stunden im Monat;
+  - **Tätigkeit als Geschäftsführerin oder Geschäftsführer** während der
+    Förderung gilt als Doppelförderung und ist ein formaler
+    Ablehnungsgrund (Videotext, S. 44);
+  - **Gründung einer Kapitalgesellschaft und/oder Aufnahme der
+    Geschäftstätigkeit vor Projektbeginn**; während der Förderung
+    zulässig, aber strikt vom Hochschulprojekt zu trennen;
+  - Produktentwicklung im Auftrag oder unmittelbaren Interesse Dritter;
+  - Immatrikulation während der Förderung (S. 14).
+- **Landesförderungen** (S. 10): kombinierbar nur, wenn sie nicht den
+  Lebensunterhalt finanzieren oder vorher bzw. nachher laufen. Vor EXIST
+  in Anspruch genommene Landesförderungen dürfen höchstens 12 Monate
+  dauern. Beispiele „vor exist“: Gründungsstipendium Schleswig-Holstein,
+  NRW, Niedersachsen, Berliner Startup Stipendium, Hessen Ideen. Manche
+  Landesprogramme verlangen eine Gründung, die bei EXIST zu Projektbeginn
+  ausgeschlossen ist (S. 10): Enddatum und Gründungsstatus prüfen.
+- **Projektbeginn** frühestens drei Monate nach vollständigem
+  Antragseingang (Richtlinie Nr. 7.2).
 
 ## Förderumfang (für den Zahlencheck)
 - Laufzeit 12 Monate (+ max. 3 Monate in Sonderfällen) (S. 8, 24).
 - Stipendium/Monat: Studierende 1.000 €, Berufsausbildung 2.000 €,
   Hochschulabschluss 2.500 €, Promotion 3.000 €; Kinderzuschlag 150 € (S. 14).
 - Sachmittel bis 30.000 € (Einzelgründung 10.000 €), Coaching 5.000 € (S. 8, 19).
+- Finanzplanung im Ideenpapier: Preise mit Herleitung, einfache GuV mit
+  Absatzplanung **mindestens bis zum Break-even** (Gliederung) und laut
+  Videotext **mindestens bis 3 Jahre nach Förderende**, dazu das
+  Finanzierungskonzept (S. 44).
 
 ## Feedbackgliederung = Ideenpapier (offizielle Gliederung)
 „Anlage 2 – Ideenpapier“ (PDF 10/2025 und Word-Fassung 09/2026, beide

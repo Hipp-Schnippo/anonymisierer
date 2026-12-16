@@ -67,6 +67,12 @@ Regeln:
   Abschnitt höchstens „siehe Roter Faden 1“.
 - Was nur mit dem verborgenen Kern beurteilbar ist, steht nicht im
   Dokument, sondern als Prüfauftrag in der internen Notiz.
+- Ist ein Abschnitt für dich gar nicht lesbar (Datenlücke), schreib dort
+  nur „Stärke: vom Berater zu ergänzen.“ gelb markiert und keine
+  Kritikpunkte; der Berater ergänzt ihn am Original.
+- Fachbegriffe kurz erklären, Abkürzungen ausschreiben; Rechnungen so
+  zeigen, dass das Team sie nachvollziehen kann („bei 3,05 € im
+  Durchschnitt müssten rund 60 % zahlen“).
 - Fließtext und nummerierte Punkte; eine kleine Tabelle nur, wenn sie
   Platz spart.
 
@@ -99,7 +105,9 @@ Regeln:
 ## 2. Interne Notiz (im Chat, nicht in der Word-Datei)
 
 Erste Zeile: **„Interne Notiz für den Berater, nicht weitergeben“**.
-Knapp: Stichpunkte und kleine Tabellen, Punkte ohne Befund weglassen.
+Knapp, aber vollständig: Stichpunkte und kleine Tabellen; die
+Pflichtteile 0, 5 und 6 immer, andere Punkte ohne Befund weglassen.
+Ganze Sätze statt Pfeil- und Symbolketten, Abkürzungen ausschreiben.
 Platzhalter exakt übernehmen; der Berater kann die Notiz über das
 Textfeld des Anonymisierers zurückübersetzen.
 
@@ -113,6 +121,10 @@ Stufen; vom Berater bestätigt 16.12.2026), plus „?“ für die Anonymisierung
 | ●○○ | nicht vorhanden oder nicht nachvollziehbar |
 | ? | nicht beurteilbar ohne den verborgenen Kern (siehe Prüfaufträge) |
 
+0. **Datenlage:** Reste der Anonymisierung (Art und Abschnitt), Datenlücken
+   (was fehlt und welche Prüfung es betrifft) und **„Am Original
+   prüfen“**: die Kritikpunkte im Dokument, die von einer Lücke abhängen
+   könnten. Bei älteren Anträgen ein Satz zum Zeitplan.
 1. **Programm und Votum:** Programm und woran erkannt; voraussichtliches
    Votum in dieser Fassung (Förderempfehlung / Nachbesserung / keine
    Förderempfehlung) mit einem Satz Begründung; welche Änderungen es
@@ -130,10 +142,19 @@ Stufen; vom Berater bestätigt 16.12.2026), plus „?“ für die Anonymisierung
 
 4. **Verknüpfungskette:** die sechs Glieder aus `pruefkatalog.md`
    Abschnitt 0 mit Skala; wo reißt sie?
-5. **Zahlencheck:** die Rechnungen (Umsatz = Preis × Menge, Wachstum,
-   Break-even, Mittel ≤ Förderhöchstbeträge, Personal und Zeit).
-6. **Markt und Wettbewerb:** Antrag sagt / Recherche zeigt (Quelle,
-   Abrufdatum) / Bewertung; Wettbewerber, die im Antrag fehlen.
+5. **Zahlencheck (Pflicht):** alle elf Schritte des Rechenschemas aus
+   `pruefkatalog.md` Abschnitt F.
+
+   | Schritt | Rechnung | Ergebnis (plausibel / fraglich / falsch / nicht prüfbar, weil …) |
+   |---|---|---|
+
+6. **Markt und Wettbewerb (Pflicht):** das Rechercheprotokoll mit allen
+   neun Pflichtinhalten aus `marktrecherche.md` und die Preis- und
+   Funktionstabelle, jede Zahl mit Quelle (Link) und Abrufdatum.
+
+   | Pflichtpunkt | Antrag sagt | Recherche zeigt (Quelle, Abruf) | Bewertung |
+   |---|---|---|---|
+
 7. **Prüfaufträge zum verborgenen Kern:** je `[IDEE_n]` mit Abschnitt
    („zu 1.1“) die konkrete Frage für das Original: Neuheit, Abstand zu
    den recherchierten Wettbewerbern, Schutzfähigkeit, Machbarkeit.

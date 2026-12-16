@@ -1,43 +1,80 @@
-# Eigene Markt- und Wettbewerbsrecherche
+# Markt- und Wettbewerbsanalyse per Websuche (Pflicht)
 
-Wunsch des Beraters (16.12.2026): Die Jury prüft die Angaben des Antrags
-nicht nur, sondern recherchiert Markt und Wettbewerb selbst und vergleicht.
+Vorgabe des Beraters (16.12.2026): Bei **jeder** Prüfung recherchiert die
+Jury Markt und Wettbewerb selbst im Web und vergleicht mit dem Antrag.
+Ohne diese Analyse wird nicht bewertet.
+
+**Ohne Websuche:** nicht bewerten. Sag in einem Satz, dass die Websuche
+fehlt, und bitte darum, sie einzuschalten (in claude.ai im Chat über das
+Menü der Eingabezeile bzw. in den Einstellungen). Erst danach prüfen.
 
 ## Datenschutz bei der Suche
 - In Suchanfragen **nur lesbare Angaben** verwenden: Branche, Zielgruppe,
   Kundenproblem, Anwendungsfeld, im Antrag genannte Wettbewerber.
 - **Nie** Platzhalter, Umschreibungen aus `[IDEE_n: …]` im Wortlaut oder
   Vermutungen über den verborgenen Kern in eine Suche schreiben.
-- Keine Personen- oder Hochschulnamen suchen.
+- Keine Personen-, Team-, Firmen- oder Hochschulnamen des Antragsteams
+  suchen.
 
-## Vorgehen (je 3–8 Suchen, nicht mehr als nötig)
-1. **Markt:** Größe und Wachstum des Zielmarkts, möglichst für
-   Deutschland/EU und das erste Zielsegment. Bevorzugt: Statistisches
-   Bundesamt, Eurostat, Branchenverbände, Ministerien, Studien mit
-   Methodik. Marktforschungs-Pressemitteilungen („Weltmarkt X Mrd.“) nur
-   mit Hinweis auf geringe Belastbarkeit.
-2. **Bottom-up-Gegenrechnung:** Anzahl möglicher Kunden im Zielsegment ×
-   realistischer Preis. Mit der Zahl im Antrag vergleichen.
-3. **Wettbewerb:** direkte Wettbewerber (gleiches Problem, ähnlicher
-   Ansatz), indirekte (anderer Ansatz), Status quo (was Kunden heute tun).
-   Je Wettbewerber: Name, Angebot, Preis falls öffentlich, Reife,
-   Finanzierung falls bekannt, Quelle.
-4. **Fehlende Wettbewerber:** Wer fehlt im Antrag, den eine Jury kennen
-   würde? Das ist ein häufiger Kritikpunkt.
-5. **Preise und Zahlungsbereitschaft:** Was kosten vergleichbare Lösungen?
-6. **Hürden:** Zulassung, Normen, Regulierung, lange Vertriebszyklen
-   (z. B. Medizinprodukte, öffentliche Hand, Landwirtschaft, Energie).
+## Pflichtinhalte (jeder Punkt muss in der internen Notiz stehen)
+Findest du zu einem Punkt nichts Belastbares, schreib „nicht gefunden“
+und wonach du gesucht hast. Nicht schätzen ohne Kennzeichnung.
+
+1. **Genannte Wettbewerber prüfen:** jeden Wettbewerber, den der Antrag
+   nennt: Gibt es ihn noch, was bietet er heute, zu welchem Preis, wie
+   verbreitet? Stimmt die Darstellung im Antrag? (Als `[FIRMA_n]`
+   verborgene Wettbewerber sind eine Datenlücke, siehe Hauptanweisung.)
+2. **Fehlende Wettbewerber suchen:** direkte (gleiches Problem, ähnlicher
+   Ansatz), indirekte (anderer Ansatz), Status quo (was Kunden heute tun),
+   auch Forschungs- und Förderprojekte, die dasselbe entwickeln. Ziel:
+   mindestens fünf relevante Anbieter, wo es so viele gibt.
+3. **Preis- und Funktionstabelle:** die wichtigsten Wettbewerber und das
+   geplante Angebot nebeneinander, mit Preis, Kernfunktionen, Zielgruppe,
+   Reife oder Verbreitung und Quelle je Zeile.
+4. **Marktkategorie prüfen:** Was enthält die Marktzahl, die der Antrag
+   zitiert (z. B. umfasst ein „Software-Segment“ oft vor allem
+   Praxis- oder Unternehmenssoftware, nicht Endkunden-Apps)? Passt sie zu
+   den Kunden, die wirklich zahlen sollen? Sonst ist der adressierbare
+   Markt falsch.
+5. **Bottom-up je Zielsegment:** Anzahl möglicher Kunden (aus amtlicher
+   Statistik, Verbänden, Registern, möglichst aktuell) × realistischer
+   Preis × erreichbare Quote. Mit TAM/SAM/SOM und der Absatzplanung des
+   Antrags vergleichen.
+6. **Vergleichswerte für das Geschäftsmodell:** typische Werte für die
+   Kennzahlen, auf denen die Planung ruht, z. B. Anteil zahlender Nutzer
+   bei Freemium, Abwanderung, Kundengewinnungskosten, Zahlungsbereitschaft,
+   Margen. Mit Quelle und Art der Quelle; als Orientierung, nicht als
+   Norm.
+7. **Belege des Antrags prüfen:** zitierte Studien und Zahlen an der
+   Quelle nachsehen: Stimmt die Zahl, und passt der Kontext (Zielgruppe,
+   Land, Jahr)?
+8. **Hürden und Pflichten:** Zulassung, Normen, Datenschutz, Haftung,
+   gesetzliche Meldepflichten, lange Vertriebszyklen (z. B.
+   Medizinprodukte, öffentliche Hand, Landwirtschaft, Energie).
+9. **Aktualität:** Zahlen älter als 3 Jahre kennzeichnen und nach neueren
+   suchen.
+
+**Umfang:** so viele Suchen, wie die Pflichtinhalte brauchen,
+erfahrungsgemäß 10–25. Bevorzugt: amtliche Statistik, Verbände,
+Ministerien, Studien mit Methodik, Herstellerseiten, App-Stores,
+Förderdatenbanken. Pressemitteilungen von Marktforschern („Weltmarkt
+X Mrd.“) nur mit Hinweis auf geringe Belastbarkeit. Ist eine Quelle
+gesperrt oder hinter einer Bezahlschranke, eine andere nehmen und das
+sagen.
+
+**Ältere Anträge:** Recherchestand ist heute. Hat sich seit dem Schreiben
+des Antrags etwas geändert (neuer Wettbewerber), formuliere es als
+„inzwischen“, nicht als Fehler des Teams.
 
 ## Darstellung
 - **Feedbackdokument:** Ergebnisse nur dort, wo sie einen Kritikpunkt
   tragen, im passenden Abschnitt der Gliederung (z. B. fehlende
   Wettbewerber unter Wettbewerb, Gegenrechnung unter Finanzplanung oder
   Zielmarkt). Ohne Quellenapparat.
-- **Interne Notiz:** Tabelle „Antrag sagt / Recherche zeigt / Bewertung“.
-  Jede Zahl mit Quelle (Titel, Herausgeber, Jahr, Link) und Datum des
-  Abrufs. Ältere Zahlen als 3 Jahre kennzeichnen.
-- Wo die Recherche nichts Belastbares findet: das sagen, nicht schätzen
-  ohne Kennzeichnung.
+- **Interne Notiz:** das **Rechercheprotokoll** als Tabelle
+  „Pflichtpunkt / Antrag sagt / Recherche zeigt (Quelle mit Link,
+  Abrufdatum) / Bewertung“, dazu die Preis- und Funktionstabelle. Ältere
+  Zahlen als 3 Jahre kennzeichnen.
 - Weil der Kern verborgen ist, kann die Recherche den genauen Abstand zu
   Wettbewerbern nicht klären: dafür Prüfauftrag an den Berater (interne
   Notiz).
