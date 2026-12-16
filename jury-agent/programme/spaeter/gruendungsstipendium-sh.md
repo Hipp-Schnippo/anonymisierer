@@ -1,4 +1,7 @@
-# Gründungsstipendium Schleswig-Holstein
+# Gründungsstipendium Schleswig-Holstein (zurückgestellt)
+
+> Noch nicht aktiv (Entscheidung des Beraters, 16.12.2026: erst EXIST).
+> Vor Aktivierung Handlungsleitfaden und WTSH-Vorlage beschaffen.
 
 Stand der Recherche: 15.12.2026. Quellen: Förderdatenbank des Bundes
 (Programmseite „Gründungsstipendium S-H“, gestützt auf den

@@ -7,6 +7,39 @@ Jülich (PtJ), Fassung 18.08.2026, und Gliederungsvorschlag Ideenpapier
 
 - Handbuch: https://exist.de/wp-content/uploads/2026/08/260818_Handbuch_EGT_barrierefrei.pdf
 - Gliederung Ideenpapier: https://exist.de/wp-content/uploads/2025/10/Ideenpapier-Gliederungsvorschlag.pdf
+- Richtlinie vom 11.04.2023 (BAnz AT 18.04.2023 B1), gültig bis 31.12.2029,
+  Anträge bis 31.12.2027:
+  https://www.bundesanzeiger.de/pub/publication/wtMJomkeGn4aOsMqSOs/content/wtMJomkeGn4aOsMqSOs/BAnz%20AT%2018.04.2023%20B1.pdf
+  (Ziffern unten „Nr.“)
+
+## Ziele der Richtlinie (Nr. 1.1, 2)
+- Gründerinnen und Gründer aus Hochschulen und Forschungseinrichtungen vor
+  und zu Beginn der Gründung unterstützen, insbesondere beim Erstellen
+  eines **tragfähigen Businessplans** und beim Entwickeln marktfähiger
+  Produkte und innovativer Dienstleistungen.
+- Operative Ziele: wissensbasierte Gründungsprojekte mobilisieren;
+  Frauenanteil und Diversität (auch Internationalität) in Teams erhöhen;
+  Beitrag zur Deutschen Nachhaltigkeitsstrategie (SDG 9.1a, SDG 8).
+- Gefördert werden „anspruchsvolle innovative Gründungsprojekte“ (Nr. 2.2).
+
+## Anforderungen an die Gründungsidee (Nr. 4.2)
+Innovation, die im eigenen Unternehmen umgesetzt wird; bei
+Dienstleistungen: neuartig, hoher Kundennutzen, deutliche
+Alleinstellungsmerkmale. Die Idee leitet einen technischen oder
+organisatorischen Wandel ein, grenzt sich klar von Wettbewerbslösungen ab,
+adressiert ein klar definiertes Kundenproblem, ist erkennbar wirtschaftlich
+tragfähig und trägt zur Nachhaltigkeitsstrategie bei.
+
+**Nicht förderfähig:** Modifikation bestehender Produkte, Verfahren oder
+Dienstleistungen ohne signifikante Alleinstellung; Gründungen in
+traditionell freien Berufen; Entwicklung im Auftrag oder unmittelbaren
+Interesse Dritter.
+
+Team (Nr. 4.1): Die Mitglieder sollen als Know-how-Träger die wesentlichen
+Grundlagen selbst erarbeitet haben. Studierende müssen mindestens die
+Hälfte der Studienleistungen erbracht haben; mehrheitlich studentische
+Teams nur ausnahmsweise. Ruhendes Arbeitsverhältnis (Gründungssabbatical)
+ist zulässig.
 
 ## Ziel und Zielgruppe
 - Bundesprogramm (BMWE, ESF Plus), durchgeführt vom PtJ.
@@ -64,6 +97,8 @@ Handbuch für das Gründungsstipendium nicht erwähnt (anders als beim
 Forschungstransfer).
 
 ## Offen / zu prüfen
-- Das Handbuch erwähnt auf S. 31 eine „zweite Phase“ für KI-Vorhaben. Was
-  das genau ist, wurde nicht geprüft.
+- Laut Richtlinie Forschungstransfer (Nr. 4.2) gibt es einen Modellversuch:
+  Aus dem Gründungsstipendium ist der Zugang zu Forschungstransfer
+  Phase II nur für KI-basierte Innovationen möglich (Handbuch S. 31:
+  nur für exzellente KI-Projekte).
 - Annahme: Gutachter sind oft fachfremd; deshalb Verständlichkeit prüfen.
