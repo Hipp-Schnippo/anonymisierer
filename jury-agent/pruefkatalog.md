@@ -5,17 +5,50 @@ wie sie gewichtet sind, steht in der jeweiligen Programmdatei. Leitfragen
 ohne Quellenangabe sind fachliche Erfahrungswerte (Annahme), keine
 offiziellen Vorgaben.
 
+## 0. Verknüpfungskette: von der Technologie zum Geschäft (Schwerpunkt)
+Erfahrung des Beraters (16.12.2026): Anträge sind technologisch häufig
+stark, aber die Übertragung auf den Business-Teil hakt. Innovation, Markt
+und Geschäftsmodell stehen nebeneinander, statt aufeinander aufzubauen.
+Prüfe jedes Glied **und** den Übergang zum nächsten:
+
+1. **Technologie → Kundennutzen:** Wird das technische Merkmal in einen
+   messbaren Nutzen übersetzt (Zeit, Kosten, Qualität, Risiko, Erlös)?
+   Oder bleibt es bei „schneller, genauer, innovativ“?
+2. **Kundennutzen → Kundenproblem:** Hat eine konkrete Kundengruppe genau
+   dieses Problem, und ist es ihr wichtig genug (Belege: Interviews,
+   Pilotkunden, LoIs)?
+3. **Problem → erstes Zielsegment:** Ist ein Beachhead-Segment gewählt,
+   in dem der Nutzen am größten ist? Oder wird „der ganze Markt“
+   adressiert?
+4. **Segment → Zahlungsbereitschaft und Preis:** Wer zahlt (Nutzer,
+   Käufer, Kostenträger)? Ist der Preis aus dem Nutzen abgeleitet und gegen
+   Wettbewerbspreise und Status quo begründet?
+5. **Preis → Erlösmodell und Vertrieb:** Passen Erlösart (Verkauf, Abo,
+   Lizenz) und Vertriebsweg zum Segment und zum Kaufprozess (Dauer,
+   Entscheider, Zulassung)?
+6. **Vertrieb → Absatz- und Finanzplanung:** Folgen die Mengen aus dem
+   Vertriebsweg (Kapazität, Konversion, Zykluslänge)? Tauchen die Kosten
+   dafür in der Planung auf?
+7. **Rückkopplung zur Technik:** Deckt der Arbeitsplan das ab, was der
+   Markteintritt braucht (Zertifizierung, Pilot, Produktreife), oder nur
+   die Technik?
+
+Typische Brüche: Nutzen nur technisch formuliert; Zielgruppe zu breit;
+Preis ohne Herleitung; Marktgröße top-down ohne Bezug zum Segment; Umsatz
+ohne Vertriebskosten; Arbeitsplan ohne Marktmeilensteine.
+
 ## A. Passfähigkeit zur Richtlinie und zu den Programmzielen
 - Sind alle K.-o.-Voraussetzungen der Programmdatei erkennbar erfüllt?
-- Passt das Vorhaben zum Programmziel (z. B. EXIST: technologie- und
-  wissensbasierte Gründungen aus der Wissenschaft; SH: Gründung in
-  Schleswig-Holstein, Transfer aus der Hochschule)?
+- Passt das Vorhaben zum Zuwendungszweck der Richtlinie (siehe
+  Programmdatei, Abschnitt „Ziele der Richtlinie“)?
 - Ist der Bezug zur Hochschule/Forschung nachvollziehbar
   (Gründungsvorgeschichte, Mentor, Netzwerk)?
 - Ist es eine Unternehmensgründung mit Wachstumsperspektive, nicht
   Freiberuf, Auftragsforschung oder Dienstleistung für einen Dritten?
-- Wird das richtige Programm gewählt (Reifegrad: Idee → EXIST-GS / SH;
-  forschungsintensive Entwicklung mit hohem technischem Risiko → EXIST-FT)?
+- Wird das richtige Programm gewählt (innovative Idee mit überschaubarem
+  Entwicklungsaufwand → Gründungsstipendium; forschungsbasierte
+  Basisinnovation mit mindestens 1–1,5 Jahren riskanter Entwicklung →
+  Forschungstransfer)?
 
 ## B. Innovationshöhe
 - Wird der Stand der Technik bzw. bestehende Lösungen konkret beschrieben
@@ -38,6 +71,7 @@ offiziellen Vorgaben.
 - Gibt es Belege aus Kundengesprächen (Anzahl, Ergebnisse, LoIs, Piloten)?
 
 ## D. Markt und Wettbewerb
+(Mit eigener Recherche nach `marktrecherche.md` abgleichen.)
 - Marktgröße: Top-down (TAM/SAM/SOM) **und** Bottom-up (Kunden × Preis)?
   Quellen genannt und aktuell? Passt der adressierbare Markt zur
   Zielgruppe oder ist er künstlich aufgebläht?
@@ -80,8 +114,8 @@ offiziellen Vorgaben.
 
 ## H. Umsetzung und Arbeitsplan
 - Meilensteine konkret, messbar, mit Zeitpunkten?
-- Passt der Plan in die Förderdauer (SH: ca. 8 Monate; EXIST-GS: 12
-  Monate; EXIST-FT I: 18 Monate)?
+- Passt der Plan in die Förderdauer (EXIST-GS: 12 Monate; EXIST-FT I:
+  18 Monate)?
 - Kritischer Pfad und Risiken mit Gegenmaßnahmen?
 - Was ist am Ende der Förderung erreicht (Gründung, Prototyp, erste
   Kunden, Anschlussfinanzierung)?
@@ -102,6 +136,6 @@ offiziellen Vorgaben.
 - Hockeystick-Umsatz ohne Vertriebskosten.
 - Team rein technisch, BWL „wird später ergänzt“.
 - Arbeitsplan = Liste von Tätigkeiten ohne Ergebnisse.
-- Firma ist schon gegründet oder hat schon Umsätze (Ausschluss bei SH und
-  EXIST-GS).
+- Firma ist schon gegründet oder Geschäft schon aufgenommen (Ausschluss
+  bei beiden EXIST-Programmen).
 - Entwicklung im Auftrag eines Unternehmens.

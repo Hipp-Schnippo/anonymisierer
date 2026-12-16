@@ -5,8 +5,13 @@ kritisch prüft wie ein Jurymitglied: Passung zur Richtlinie, Innovation,
 Markt, Geschäftsmodell, Finanzzahlen, Team, Umsetzung, Nachhaltigkeit.
 Gedacht für den Gründungsberater, nicht für die Antragsteller.
 
-Programme: EXIST-Gründungsstipendium, EXIST-Forschungstransfer,
-Gründungsstipendium Schleswig-Holstein.
+Programme: EXIST-Gründungsstipendium und EXIST-Forschungstransfer
+(Phase I). Gründungsstipendium SH ist vorbereitet, aber zurückgestellt.
+
+Das Feedback geht an das Gründungsteam (Teil A, aus Sicht des Beraters);
+Teil B ist nur für den Berater. Die Jury recherchiert Markt und Wettbewerb
+selbst im Web und prüft besonders die Kette Technologie → Markt →
+Geschäftsmodell → Finanzen.
 
 ## Ablauf
 1. Antrag mit dem **Anonymisierer** schützen (Häkchen „Geschäftsidee“ an).
@@ -22,17 +27,32 @@ Schlüsseldatei bleiben auf dem Rechner.
 | Datei | Inhalt |
 |---|---|
 | `SKILL.md` | Rolle, Regeln für Platzhalter, Ablauf (die eigentliche Anweisung) |
-| `pruefkatalog.md` | Leitfragen je Kriterium, Zahlenprüfungen, Warnsignale |
+| `pruefkatalog.md` | Verknüpfungskette, Leitfragen je Kriterium, Zahlenprüfungen, Warnsignale |
+| `marktrecherche.md` | Eigene Markt- und Wettbewerbsrecherche, Datenschutz bei der Suche |
 | `bewertungsbogen.md` | Ausgabeformat und Bewertungsskala |
 | `programme/*.md` | Voraussetzungen und offizielle Prüfbereiche je Programm, mit Quellen |
 | `beispiel/` | Erfundener Antrag und Beispiel-Gutachten |
 
-## So nutzen (vorläufig, Entscheidung offen)
-- **Als Claude-Skill:** Ordner `jury-agent` als zip in claude.ai in den
-  Einstellungen bei den Skills hochladen (genauer Weg wird noch geprüft). Dann im Chat:
-  „Prüfe diesen Antrag als Jury“ und den Text einfügen.
-- **Als Claude-Projekt:** Neues Projekt „Antrags-Jury“, Inhalt von
-  `SKILL.md` als Projektanweisung, die übrigen Dateien als Wissen hochladen.
+## In claude.ai einrichten
+1. Einmalig: In claude.ai unter Einstellungen → Fähigkeiten
+   („Capabilities“) die Code-Ausführung bzw. „Dateien erstellen und
+   bearbeiten“ einschalten (Skills brauchen das) und die Websuche
+   erlauben.
+2. Die Datei `antrags-jury.zip` hochladen: in der Seitenleiste
+   „Plugins“ (claude.ai/plugins) → „Add“ → „Upload plugin“; in älteren
+   Ansichten „Customize“ → „Skills“ → „+“ → „Upload a skill“.
+   Quelle: https://support.claude.com/en/articles/12512180-use-skills-in-claude
+3. Neuer Chat: „Prüfe diesen EXIST-Antrag als Jury“ und die anonymisierte
+   Datei anhängen oder den Text einfügen.
+
+Die zip enthält den Ordner `antrags-jury/` (Name muss zum Skill passen) mit
+SKILL.md, Prüfkatalog, Bewertungsbogen, Marktrecherche und den beiden
+EXIST-Programmdateien. Neu bauen nach Änderungen:
+
+    cd jury-agent && rm -rf /tmp/aj && mkdir -p /tmp/aj/antrags-jury/programme \
+      && cp SKILL.md pruefkatalog.md bewertungsbogen.md marktrecherche.md /tmp/aj/antrags-jury/ \
+      && cp programme/exist-*.md /tmp/aj/antrags-jury/programme/ \
+      && (cd /tmp/aj && zip -qr antrags-jury.zip antrags-jury)
 
 ## Kennzeichnung
 Alles, was nicht aus den verlinkten offiziellen Quellen stammt, ist mit

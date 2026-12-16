@@ -1,58 +1,91 @@
 # Bewertungsbogen (Ausgabeformat)
 
-Skala je Kriterium, angelehnt an das Bewertungsblatt des Projektträgers
-Jülich für EXIST (drei Stufen) plus eine vierte Stufe für die Anonymisierung:
+Skala je Kriterium wie im Bewertungsblatt des Projektträgers Jülich (drei
+Stufen; vom Berater bestätigt 16.12.2026), plus „?“ für die Anonymisierung:
 
 | Zeichen | Bedeutung |
 |---|---|
 | ●●● | gut bis sehr gut nachvollziehbar |
 | ●●○ | grundsätzlich vorhanden und nachvollziehbar, mit Lücken |
 | ●○○ | nicht vorhanden oder nicht nachvollziehbar |
-| ? | nicht beurteilbar (anonymisiert): Prüfauftrag an den Berater |
+| ? | nicht beurteilbar ohne den verborgenen Kern (siehe Teil B) |
 
-> Annahme: Eine zusätzliche Punktzahl (z. B. 1–5) gibt es in den
-> öffentlichen EXIST-Unterlagen nicht. Ob der Berater eine will, ist offen.
+Das Feedback hat zwei Teile. **Teil A** geht an das Gründungsteam und ist
+aus Sicht des Gründungsberaters geschrieben. **Teil B** ist nur für den
+Berater und wird vor der Weitergabe entfernt. In Teil A keine
+Vermutungen über `[IDEE_n]` und keine Hinweise auf die Anonymisierung
+(„?“-Kriterien dort neutral formulieren: „Bitte prüfen Sie, ob …“).
 
 ---
 
-## Gutachten: [Programm], [Antragsart]
+# Teil A: Feedback zum Antrag [Programm]
 
-**Erkannt als:** … (woran erkannt)
-
-### 1. Gesamturteil
-- **Votum:** Förderempfehlung / Nachbesserung / Keine Förderempfehlung
-- **In einem Satz:** …
+### 1. Gesamteinschätzung
+- **Voraussichtliches Votum in dieser Fassung:** Förderempfehlung /
+  Nachbesserung / Keine Förderempfehlung
+- **In zwei Sätzen:** …
 - **Die drei wichtigsten Baustellen:** 1. … 2. … 3. …
 
-### 2. K.-o.-Prüfung (Richtlinie und Formales)
-| Voraussetzung | Erfüllt? | Beleg im Antrag / Hinweis |
+### 2. Formale Voraussetzungen der Richtlinie
+| Voraussetzung | Erfüllt? | Hinweis |
 |---|---|---|
-| … | ja / nein / unklar | … |
+| … | ja / nein / bitte prüfen | … |
 
-### 3. Fachliche Bewertung
-Für jedes Kriterium des Programms (siehe Programmdatei):
+### 3. Roter Faden: Von der Technologie zum Geschäft
+Die Verknüpfungskette aus `pruefkatalog.md` Abschnitt 0, Glied für Glied:
 
-#### 3.x [Kriterium] — ●●○
+| Glied | Was der Antrag sagt | Tragfähig? | Was fehlt |
+|---|---|---|---|
+| Technologie / Lösung | … | ●●○ | … |
+| → Kundenproblem und Nutzen | … | … | … |
+| → Erstes Zielsegment | … | … | … |
+| → Zahlungsbereitschaft und Preis | … | … | … |
+| → Erlösmodell und Vertrieb | … | … | … |
+| → Absatz- und Finanzplanung | … | … | … |
+
+Danach 2–4 Sätze: Wo reißt die Kette, und wie wird sie geschlossen?
+
+### 4. Bewertung nach den Kriterien der Begutachtung
+Je offiziellem Prüfbereich des Programms (siehe Programmdatei):
+
+#### 4.x [Bereich] — ●●○
 - **Stärken:** …
-- **Schwächen:** … (mit Zitat oder Abschnitt)
-- **Verbesserung:** …
-- **Prüfauftrag an den Berater** (nur wenn ?): …
+- **Schwächen:** … (mit Abschnitt oder Zitat)
+- **Empfehlung:** …
 
-### 4. Zahlencheck
+### 5. Markt und Wettbewerb: Antrag und eigene Recherche
+| Thema | Antrag sagt | Recherche zeigt (Quelle) | Bewertung |
+|---|---|---|---|
+| Marktgröße Zielsegment | … | … | … |
+| Wettbewerber | … | … | … |
+| Preise | … | … | … |
+
+Wettbewerber, die im Antrag fehlen: …
+
+### 6. Zahlencheck
 | Prüfung | Rechnung | Ergebnis |
 |---|---|---|
-| Umsatz = Preis × Menge (Jahr 1–3) | … | plausibel / fraglich |
+| Umsatz = Preis × Menge | … | plausibel / fraglich |
 | Wachstum, Break-even | … | … |
-| Mittelplanung ≤ Förderhöchstbetrag | … | … |
+| Mittel ≤ Förderhöchstbetrag | … | … |
 
-### 5. Fragen, die die Jury im Pitch stellen würde
-Die 5–8 unangenehmsten Fragen, mit Hinweis, was eine gute Antwort enthält.
+### 7. Fragen, auf die Sie sich vorbereiten sollten
+5–8 kritische Fragen von Gutachtern oder Jury, je mit Hinweis, was eine
+gute Antwort enthält.
 
-### 6. Nicht beurteilbar wegen Anonymisierung
-Liste der Punkte mit `[IDEE_n]`, die der Berater mit dem Original prüfen
-muss, jeweils mit der konkreten Prüffrage.
-
-### 7. Verbesserungsliste nach Priorität
+### 8. Empfehlungen nach Priorität
 1. (muss) …
 2. (sollte) …
 3. (kann) …
+
+---
+
+# Teil B: Nur für den Berater (vor Weitergabe entfernen)
+
+- **Prüfaufträge zum verborgenen Kern:** je `[IDEE_n]` die konkrete Frage,
+  die der Berater am Original klären muss (Neuheit, Abstand zu den
+  recherchierten Wettbewerbern, Schutzfähigkeit, Machbarkeit).
+- **Unsicherheiten:** Annahmen, dünne Quellenlage, „bitte prüfen“-Punkte
+  aus Teil A.
+- **Einschätzung zum Programm:** Passt das Vorhaben besser in das andere
+  EXIST-Programm (Reifegrad, technisches Risiko)?
