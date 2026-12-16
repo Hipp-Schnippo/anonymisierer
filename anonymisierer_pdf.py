@@ -39,7 +39,7 @@ try:
 except ImportError:          # aeltere PyMuPDF-Versionen heissen noch "fitz"
     import fitz as pymupdf
 
-from anonymisierer_kern import (anhang_vermerk, erkenne_anhaenge, ersetze_in_segmenten,
+from anonymisierer_kern import (TRENNSTRICHE, anhang_vermerk, erkenne_anhaenge, ersetze_in_segmenten,
                                  textebene_fragwuerdig, textebene_spuren)
 
 # Ligaturen (fi, fl) werden beim Auslesen aufgeloest, sonst findet die Suche
@@ -390,8 +390,9 @@ def _zeilen_aus(struktur):
 def _trenner(zeilen):
     """Gedachter Text zwischen aufeinanderfolgenden Textstuecken (nur fuer die
     Suche): Leerzeichen am Zeilenende, Absatz zwischen Bloecken. Endet eine
-    Zeile mit Trennstrich, wird direkt angeschlossen; folgt ein
-    Kleinbuchstabe, gilt der Strich als Silbentrennung ("Muster-" + "mann")."""
+    Zeile mit Trennstrich (jede Art, siehe kern.TRENNSTRICHE), wird direkt
+    angeschlossen; folgt ein Kleinbuchstabe, gilt der Strich als
+    Silbentrennung ("Muster-" + "mann")."""
     flach = [(z, s) for z in zeilen for s in z["spans"]]
     trenner, weich = [], []
     for i, (zeile, span) in enumerate(flach):
@@ -407,7 +408,7 @@ def _trenner(zeilen):
                 trenner.append("\n")
             else:
                 gestrippt = text.rstrip()
-                if len(gestrippt) > 1 and gestrippt == text and text.endswith("-") and text[-2].isalnum():
+                if len(gestrippt) > 1 and gestrippt == text and text[-1] in TRENNSTRICHE and text[-2].isalnum():
                     trenner.append("")          # "Max-" + "Planck", "880-" + "5555": direkt anschliessen
                     ist_weich = text[-2].isalpha() and n_text[:1].islower()
                 else:
@@ -459,6 +460,15 @@ class _Schriften:
         return self._hole("cjk")
 
 
+# Zeichen, die die Standardschriften oft nicht kennen, und ihr gewoehnliches
+# Gegenstueck
+_ERSATZZEICHEN = {"\u202f": " ", "\u2009": " ", "\u2007": " ", "\u2008": " ", "\u200a": " ",
+                  "\u2002": " ", "\u2003": " ", "\u2004": " ", "\u2005": " ", "\u2006": " ",
+                  "\u205f": " ", "\u3000": " ", "\u00a0": " ", "\u2010": "-", "\u2011": "-",
+                  "\u2012": "-", "\u00ad": "-", "\u2212": "-", "\u2060": "", "\u200b": "",
+                  "\ufeff": ""}
+
+
 def _laeufe(text, schrift, schriften):
     """Teilt Text in Stuecke je Schrift: Hauptschrift, wo sie das Zeichen
     kennt, sonst Ausweichschrift. Gibt ([(schrift, text)], nicht_darstellbar)."""
@@ -466,6 +476,12 @@ def _laeufe(text, schrift, schriften):
     for zeichen in text:
         if zeichen in "\r\n\t":
             zeichen = " "
+        if not schrift.has_glyph(ord(zeichen)) and zeichen in _ERSATZZEICHEN:
+            # Schmales Leerzeichen ("0,30 €"), Sonder-Bindestrich: lieber das
+            # gewoehnliche Zeichen als ein "?" (Version 1.5)
+            zeichen = _ERSATZZEICHEN[zeichen]
+            if not zeichen:
+                continue
         if schrift.has_glyph(ord(zeichen)):
             wahl = schrift
         elif schriften.ausweich().has_glyph(ord(zeichen)):

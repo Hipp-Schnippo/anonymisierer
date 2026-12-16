@@ -190,6 +190,52 @@ Streng genommen Pseudonymisierung.
   die Kontrollprüfung als „möglich“: Die Straße wurde dann ohne Nummer
   erkannt, oft weil die Texterkennung den Namen verstümmelt hat.
 
+- **Nachschärfung nach dem ersten echten Antrag (Version 1.5, 16.12.2026):**
+  Henrik ließ einen anonymisierten EXIST-Antrag prüfen (Stufe „ausgewogen“).
+  Befund: Der Projektname stand noch dreimal da, die Geschäftsidee war nur
+  zum Teil geschützt, und die Hälfte der IDEE-Stellen lag in Team, Markteintritt,
+  Finanz- und Mittelplanung (geschützt hat das nichts, der Bewertung fehlte
+  der Text). Änderungen:
+  - **Bindestriche:** `schluessel_fuer` und das Suchmuster behandeln `-`,
+    U+2010 (oft aus kopiertem KI-Text), U+2011, U+2012 gleich, ebenso einen
+    Zeilenumbruch hinter dem Strich; das PDF schließt Zeilen auch bei diesen
+    Strichen und U+00AD direkt an (`TRENNSTRICHE`). Die Kontrollprüfung
+    findet solche Reste jetzt auch. Rückweg: normaler Bindestrich.
+  - **Kompaktform** (`_kompakte_schreibweisen`): Für Firmen-/Projektnamen aus
+    mehreren Teilen kommt die Form ohne Strich/Leerzeichen dazu, wenn sie im
+    Text steht (`#musterapp`), als Schreibweise derselben Nummer (`[BEGRIFF_1B]`).
+  - **Social-Media-Name** `@name` ist eine Regel (WEB), nicht Teil einer E-Mail.
+  - **Abkürzung und Langform in Klammern** (`_abkuerzung_und_langform`):
+    `ABK (Lange Form)` und `Lange Form (ABK)` werden gegenseitig ergänzt, wenn
+    die Großbuchstaben der Abkürzung zu den Anfangsbuchstaben passen.
+  - **Fehltreffer weg:** Hausnummer ist keine Jahreszahl („Arbeitsmarkt
+    2030“); Postleitzahl nicht hinter Komma/Punkt und nicht vor Einheiten
+    („0,85543 Euro“, „12500 Nutzer“, `_KEIN_ORT`). Das Modell darf keine
+    Rollen (CEO), gegenderten Gruppen („Imker:innen“, `_GRUPPE`) und
+    allgemeinen Begriffe (MVP, API, EXIST) mehr als Namen melden (`STOPPWOERTER`).
+  - **Geschäftsidee nur Vorschlag in Team/Finanzen** (`abschnitte_ohne_idee`,
+    `ideen_ausserhalb_nur_vorschlagen`): Erkannt an nummerierten
+    Überschriften mit Stichwort (Team, Gründer, Finanz, Mittelplanung,
+    Markteintritt, Marketing, Vertrieb, Organisation, Coaching …),
+    Unterabschnitte erben. Fußnoten und Inhaltsverzeichnis zählen nicht
+    (Ziffern/Punktreihe im Titel, Nummer muss in die Gliederung passen).
+    Stellen, die NUR dort stehen, kommen ohne Häkchen in die Liste
+    („KI, nur Vorschlag“). Ohne nummerierte Gliederung (Word mit
+    automatischer Nummerierung) bleibt alles wie bisher angehakt.
+  - **Anweisung an das Modell:** bei Software/KI Verfahren, Datenquellen und
+    Schnittstellen samt Zweck melden, auch in Aufzählungen und
+    Vergleichstabellen; Nutzen, Team, Zeitplan, Finanzen, Marketing nicht;
+    Stelle so wählen, dass der Satz lesbar bleibt; zweites Beispiel
+    (Software). Abschnitte für die Idee 3000 statt 4000 Zeichen
+    (`IDEE_ABSCHNITT_ZEICHEN`), dadurch etwas mehr Anfragen.
+    Ungetestet mit dem echten Modell.
+  - **Dateiname:** `anonymer_dateiname` setzt dieselben Platzhalter in den
+    Namen der Ausgabedatei („Ideenpapier_[BEGRIFF_1]_anonym.pdf“),
+    `dateiname_zurueck` beim Zurückübersetzen wieder die Originale ein.
+    Namen, die nur im Dateinamen stehen, findet das Programm nicht.
+  - **PDF-Schrift:** Schmale Leerzeichen und Sonder-Bindestriche, die die
+    Standardschrift nicht kennt, werden zu Leerzeichen/Bindestrich statt „?“.
+
 ## Stolperfallen
 - **`except`/`lambda`-Falle** (behoben beim Import, Dezember 2026): Fehler der
   Hintergrundarbeit wurden nie angezeigt, weil `fehler` beim späteren

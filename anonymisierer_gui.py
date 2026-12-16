@@ -88,7 +88,7 @@ SEITENLEISTE_TEXT = "#FFFFFF"
 SEITENLEISTE_HINWEIS = "#D0D0D0"
 
 # Versionsnummer: steht im Namen der zip am Release (exe-bauen.yml liest sie hier aus).
-VERSION = "1.4"
+VERSION = "1.5"
 
 SCHRIFT = 14          # Grundgroesse; ueber "Schrift groesser/kleiner" skalierbar
 SCHRIFT_KLEIN = 13
@@ -215,7 +215,9 @@ Partnerbrief, eingescannte Seite). Mit Häkchen wird die ganze Seite \
 herausgenommen, weil Briefkopf, Logo und Unterschrift den Partner auch ohne \
 Namen verraten.
 4. „Anonymisierte Datei erstellen“ anklicken. Die neue Datei liegt neben dem \
-Original und hat „_anonym“ im Namen.
+Original und hat „_anonym“ im Namen. Steht ein ersetzter Name im Dateinamen, \
+steht dort auch der Platzhalter. Namen, die nur im Dateinamen vorkommen, \
+findet das Programm nicht: Datei im Zweifel vorher umbenennen.
 5. Die anonymisierte Datei in die KI geben. Tipp: mit „Hinweis für die KI kopieren“ \
 einen kurzen Text holen und der KI mitgeben. Dann lässt sie die Platzhalter unverändert.
 6. Reiter „Zurückübersetzen“: Antwort der KI einfügen und „Zurückübersetzen“ \
@@ -269,6 +271,12 @@ Wie viel verallgemeinert wird, wählen Sie unter „Schutz der Geschäftsidee“
     vorsichtig   nur die Technik, viel Kontext bleibt
     ausgewogen   Technik und Alleinstellungsmerkmal (empfohlen)
     streng       auch die Produktbeschreibung, wenig Kontext
+
+Stellen, die die lokale KI nur in Abschnitten wie Team, Markteintritt, \
+Finanz- oder Mittelplanung findet, stehen ohne Häkchen in der Liste („nur \
+Vorschlag“): Dort beschreibt ein Antrag selten, wie die Lösung funktioniert, \
+und die Bewertung braucht diesen Text. Häkchen setzen, wenn eine solche Stelle \
+doch etwas verrät.
 
 In der Liste können Sie jede Beschreibung ändern. Bitte lesen Sie sie: Sie geht \
 an die KI im Internet und darf selbst nichts verraten. Fehlt eine Stelle, \
@@ -1128,6 +1136,8 @@ class _AnonymisiererOberflaeche:
             eintraege = kern.fuehre_zusammen(regel, ki)
             eintraege = kern.leite_schreibweisen_ab(eintraege, text)
             eintraege = kern.verbinde_ueberlappende_ideen(eintraege, text)
+            # Geschaeftsidee nur in Team/Finanzen/Markteintritt: ohne Haekchen
+            eintraege = kern.ideen_ausserhalb_nur_vorschlagen(eintraege, text)
             kern.zaehle_vorkommen(eintraege, text)
             # Was vollstaendig in einer laengeren Schreibweise aufgeht, muss
             # nicht eigens in der Liste stehen.
@@ -1289,7 +1299,10 @@ class _AnonymisiererOberflaeche:
             ersetzer = kern.baue_anonymisierer(eintraege)
 
             stamm, endung = os.path.splitext(dokument.pfad)
-            ziel = kern.freier_pfad(f"{stamm}_anonym{endung}")
+            # Auch der Dateiname kann den Projektnamen verraten
+            # ("Ideenpapier_Muster-App.pdf"): dieselben Platzhalter wie im Text.
+            name = kern.anonymer_dateiname(os.path.basename(stamm), eintraege)
+            ziel = kern.freier_pfad(os.path.join(os.path.dirname(stamm), f"{name}_anonym{endung}"))
 
             # Schluessel ZUERST sichern: gaebe es die anonymisierte Datei ohne
             # Schluessel, liesse sich die Antwort nie zurueckuebersetzen.
@@ -1529,7 +1542,8 @@ class _AnonymisiererOberflaeche:
             stamm, endung = os.path.splitext(pfad)
             if stamm.endswith("_anonym"):
                 stamm = stamm[:-len("_anonym")]
-            ziel = kern.freier_pfad(f"{stamm}_original{endung}")
+            name = kern.dateiname_zurueck(os.path.basename(stamm), ersetzer)
+            ziel = kern.freier_pfad(os.path.join(os.path.dirname(stamm), f"{name}_original{endung}"))
             dokument.schreibe(ziel, ersetzer, bereinigen=False, bilder_entfernen=False)
             self._ui(lambda: self._rueck_meldung(ersetzer, f"  Datei: {os.path.basename(ziel)}"))
 

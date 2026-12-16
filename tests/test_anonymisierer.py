@@ -1027,8 +1027,8 @@ class LlmTests(unittest.TestCase):
         self.assertEqual([(e.text, e.typ, e.umschreibung) for e in eintraege],
                          [("mit Mikronadeln aus Chitosan den Laktatwert im Schweiß", "IDEE",
                            "ohne Blutentnahme einen Stoffwechselwert"),
-                          ("Mikronadeln aus Chitosan", "IDEE", ""),   # Umschreibung = Original -> leer
-                          ("App", "IDEE", "Software")])
+                          ("Mikronadeln aus Chitosan", "IDEE", "")])  # Umschreibung = Original -> leer
+        # "App" ist ein allgemeines Wort (STOPPWOERTER, Version 1.5) und faellt weg
         prompt = _LmStudioAttrappe.anfragen[0]["messages"][0]["content"]
         self.assertIn("konkrete Beschreibungen des eigenen Produkts", prompt)   # Stufe "streng"
         self.assertIn("Unser Pflaster", prompt)
@@ -1063,6 +1063,31 @@ class LlmTests(unittest.TestCase):
 # ------------------------------------------------------------
 # Barrierearmut: Farbkontraste der Oberflaeche nachrechnen (WCAG 2.x)
 # ------------------------------------------------------------
+
+    def test_rollen_gruppen_und_allgemeine_begriffe_keine_namen(self):
+        """Version 1.5: Das Modell meldete Rollen (CEO), gegenderte Gruppen
+        und Begriffe wie MVP als Namen. Ersetzt fehlen sie der Bewertung."""
+        text = ("Erika Beispiel ist CEO. Das MVP testen Imker:innen und PartnerInnen "
+                "über eine API. Gefördert vom EXIST-Gründungsstipendium.")
+        _LmStudioAttrappe.anfragen.clear()
+        _LmStudioAttrappe.antworten[:] = [json.dumps({"treffer": [
+            {"text": "Erika Beispiel", "typ": "PERSON"}, {"text": "CEO", "typ": "PERSON"},
+            {"text": "MVP", "typ": "BEGRIFF"}, {"text": "Imker:innen", "typ": "FIRMA"},
+            {"text": "PartnerInnen", "typ": "FIRMA"}, {"text": "API", "typ": "BEGRIFF"},
+            {"text": "EXIST-Gründungsstipendium", "typ": "BEGRIFF"}]})]
+        eintraege, _, _ = llm.finde_namen_mit_llm(text, self.url, "", list(kern.TYPEN))
+        self.assertEqual([e.text for e in eintraege], ["Erika Beispiel"])
+
+    def test_idee_in_kleineren_abschnitten(self):
+        self.assertLess(llm.IDEE_ABSCHNITT_ZEICHEN, llm.ABSCHNITT_ZEICHEN)
+        _LmStudioAttrappe.anfragen.clear()
+        langer_text = ("Unser Pflaster misst den Laktatwert. " * 30 + "\n") * 4      # ca. 4500 Zeichen
+        _LmStudioAttrappe.antworten[:] = ['{"stellen": []}'] * 3
+        _, fehler, n, _ = llm.finde_idee_mit_llm(langer_text, self.url, "")
+        self.assertEqual((fehler, n), ([], 2))
+        prompt = _LmStudioAttrappe.anfragen[0]["messages"][0]["content"]
+        self.assertIn("Aufzählungen", prompt)
+        self.assertIn("Team (Ausbildung", prompt)
 
 def _leuchtdichte(hex_farbe):
     werte = [int(hex_farbe[i:i + 2], 16) / 255 for i in (1, 3, 5)]
@@ -1212,3 +1237,166 @@ class AnhangTests(unittest.TestCase):
             pfad = os.path.join(ordner, "plan.docx")
             baue_docx_mit_objekten(pfad)
             self.assertIn("Umsatz Nordlicht Sensorik GmbH", oeffne_dokument(pfad).text)
+
+
+# ------------------------------------------------------------
+# Luecken aus dem ersten echten Antrag (Version 1.5). Nachgebaut mit
+# erfundenem Projekt "Bienen-Box" (App fuer Imkereien).
+# ------------------------------------------------------------
+
+BIENEN_ANTRAG = """1 Geschäftsidee
+1.1 Innovation
+Die Bienen-Box erkennt per Akustikanalyse am Flugloch, ob ein Volk schwärmen will.
+7 Studie zum Marketing von Imkereibedarf
+Ein Fluglochsensor misst dazu das Summen im Stock.
+2 Team
+Erika Beispiel bringt als CEO Erfahrung im Vertrieb mit. Wir fördern Eigeninitiative im Team.
+2.1 Erika Beispiel
+Sie kennt den Fluglochsensor aus ihrer Masterarbeit.
+3 Unternehmerische Umsetzung
+3.1 Wettbewerb und Marktpotenzial
+Anders als bestehende Stockwaagen meldet die Bienen-Box den Schwarmtrieb.
+3.2 Markteintritt
+Wir besuchen Imkertage, um bekannter zu werden.
+3.3 Finanzplanung
+Die Kosten für Werbung steigen mit dem Wachstum.
+3.4 Nachhaltigkeit
+Gesunde Völker sichern die Bestäubung.
+"""
+
+
+class AntragsLueckenTests(unittest.TestCase):
+
+    def _ersetzt(self, eintraege, text):
+        kern.zaehle_vorkommen(eintraege, text)
+        kern.vergib_platzhalter(eintraege, text=text)
+        return kern.baue_anonymisierer(eintraege).auf_text(text)
+
+    def test_jede_art_bindestrich_und_zeilenende(self):
+        text = ("Die Bienen-Box hilft. Die Bienen\u2010Box (aus KI-Text kopiert) auch, "
+                "ebenso Bienen\u2011Box und am Zeilenende Bienen-\nBox.")
+        e = [kern.Eintrag("Bienen-Box", "BEGRIFF", quelle="ki")]
+        anonym = self._ersetzt(e, text)
+        self.assertNotIn("Bienen", anonym)
+        self.assertEqual(anonym.count("[BEGRIFF_1]"), 4)
+        self.assertEqual(e[0].anzahl, 4)
+        # Kontrolle erkennt einen stehengebliebenen Sonder-Bindestrich
+        sicher, _ = kern.finde_reste("Noch da: Bienen\u2010Box.", e)
+        self.assertEqual(len(sicher), 1)
+        # Rueckweg: dieselbe Schreibweise mit normalem Bindestrich
+        self.assertIn("Die Bienen-Box (aus KI-Text", kern.baue_rueckuebersetzer(e).auf_text(anonym))
+        # Das Modell darf den Namen mit anderem Bindestrich melden als im Text
+        self.assertEqual(kern.schluessel_fuer("Bienen\u2010 Box"), kern.schluessel_fuer("bienen-box"))
+
+    def test_kompaktform_in_social_media_und_hashtag(self):
+        text = "Die Bienen-Box gibt es bald. Folgt #bienenbox und schreibt an Bienen-Box."
+        e = kern.leite_schreibweisen_ab([kern.Eintrag("Bienen-Box", "BEGRIFF", quelle="ki")], text)
+        self.assertEqual([(x.text, x.quelle) for x in e[1:]], [("bienenbox", "abgeleitet")])
+        anonym = self._ersetzt(e, text)
+        self.assertNotIn("bienenbox", anonym.casefold())
+        self.assertIn("#[BEGRIFF_1B]", anonym)       # gleiche Nummer: derselbe Name
+        self.assertEqual(kern.baue_rueckuebersetzer(e).auf_text(anonym), text)
+        # Kurze oder einteilige Namen: keine Kompaktform ("Kiel" -> "kiel" waere sinnlos)
+        self.assertEqual(kern._kompakte_schreibweisen("Nordlicht", "nordlicht.example"), [])
+        self.assertEqual(kern._kompakte_schreibweisen("A-B", "Die ab-Werte"), [])
+        # Wettbewerber bleiben auch in der Kompaktform stehen
+        w = kern.leite_schreibweisen_ab(
+            [kern.Eintrag("Stock Waage", "FIRMA", quelle="wettbewerber", aktiv=False)], "Die StockWaage.")
+        self.assertEqual([(x.text, x.aktiv) for x in w[1:]], [("StockWaage", False)])
+
+    def test_abkuerzung_und_langform_in_klammern(self):
+        text = ("Gefördert von der FGN (Förderagentur Gründung Nord GmbH). Beraten vom Zentrum für "
+                "Gründung (ZfG), das ZfG hilft. Die Bienen-Box (siehe Anlage 3) und FGN (seit 2025).")
+        e = kern.leite_schreibweisen_ab([kern.Eintrag("FGN", "FIRMA", quelle="ki"),
+                                         kern.Eintrag("Zentrum für Gründung", "FIRMA", quelle="ki"),
+                                         kern.Eintrag("Bienen-Box", "BEGRIFF", quelle="ki")], text)
+        neu = {(x.text, x.typ) for x in e[3:]}
+        self.assertEqual(neu, {("Förderagentur Gründung Nord GmbH", "FIRMA"), ("ZfG", "FIRMA")})
+        anonym = self._ersetzt(e, text)
+        for wort in ("Förderagentur", "ZfG", "Zentrum"):
+            self.assertNotIn(wort, anonym)
+        self.assertIn("(siehe Anlage 3)", anonym)
+
+    def test_social_media_name_ist_internetadresse(self):
+        treffer = {(e.typ, e.text) for e in kern.finde_regel_treffer(
+            "Instagram (@bienenbox.app) und @Erika_B, Mail an info@bienen.example, Größe @2x.",
+            [t for t in kern.TYPEN])}
+        self.assertIn(("WEB", "@bienenbox.app"), treffer)
+        self.assertIn(("WEB", "@Erika_B"), treffer)
+        self.assertIn(("EMAIL", "info@bienen.example"), treffer)
+        self.assertNotIn(("WEB", "@bienen.example"), treffer)
+        self.assertNotIn(("WEB", "@2x"), treffer)
+
+    def test_zahlen_sind_keine_adressen(self):
+        text = ("Der Arbeitsmarkt 2030 wächst, Bienenmarkt 2025 ebenso. 1 USD = 0,85543 Euro. "
+                "Rund 12500 Nutzer. Sitz: Hafenstraße 12, 24103 Kiel; Marktplatz 7.")
+        treffer = {e.text for e in kern.finde_regel_treffer(text, ["ADRESSE", "ORT"])}
+        self.assertEqual(treffer, {"Hafenstraße 12", "24103 Kiel", "Kiel", "Marktplatz 7"})
+
+    def test_idee_in_team_und_finanzen_nur_vorschlag(self):
+        bereiche = kern.abschnitte_ohne_idee(BIENEN_ANTRAG)
+        texte = [BIENEN_ANTRAG[a:b] for a, b in bereiche]
+        self.assertEqual(len(texte), 2)
+        self.assertTrue(texte[0].startswith("2 Team") and texte[0].endswith("Masterarbeit.\n"))
+        self.assertTrue(texte[1].startswith("3.2 Markteintritt") and "Nachhaltigkeit" not in texte[1])
+        e = [kern.Eintrag("per Akustikanalyse am Flugloch", "IDEE", quelle="ki"),
+             kern.Eintrag("Wir fördern Eigeninitiative im Team", "IDEE", quelle="ki"),
+             kern.Eintrag("Fluglochsensor", "IDEE", quelle="ki"),            # auch in 1.1
+             kern.Eintrag("um bekannter zu werden", "IDEE", quelle="ki"),
+             kern.Eintrag("steigen mit dem Wachstum", "IDEE", quelle="ki"),
+             kern.Eintrag("Gesunde Völker", "IDEE", quelle="ki"),             # 3.4: kein Stichwort
+             kern.Eintrag("Erika Beispiel", "PERSON", quelle="ki")]
+        kern.ideen_ausserhalb_nur_vorschlagen(e, BIENEN_ANTRAG)
+        self.assertEqual([x.aktiv for x in e], [True, False, True, False, False, True, True])
+        self.assertEqual(e[1].quelle, "ki_vorschlag")
+        self.assertIn("ki_vorschlag", kern.QUELLE_ANZEIGE)
+        # Ohne nummerierte Gliederung bleibt alles wie bisher angehakt
+        flach = BIENEN_ANTRAG.replace("2 Team", "Team").replace("3.2 ", "").replace("3.3 ", "")
+        self.assertEqual(kern.abschnitte_ohne_idee(kern.normalisiere_leerraum(flach)), [])
+
+    def test_inhaltsverzeichnis_und_fussnoten_sind_keine_ueberschriften(self):
+        text = ("Inhalt\n1 Geschäftsidee ........ 1\n2 Team ........ 4\n"
+                "1 Geschäftsidee\nText.\n2 Marketing-Studie 2024, S. 12\nMehr Text.\n"
+                "2 Finanzierung durch Kunden\nText.\n")
+        bereiche = kern.abschnitte_ohne_idee(text)
+        self.assertEqual(len(bereiche), 1)
+        self.assertTrue(text[bereiche[0][0]:].startswith("2 Finanzierung"))
+
+    def test_dateiname_ohne_projektnamen(self):
+        e = [kern.Eintrag("Bienen-Box", "BEGRIFF"), kern.Eintrag("Erika Beispiel", "PERSON"),
+             kern.Eintrag("per Akustikanalyse", "IDEE", umschreibung="mit: Technik")]
+        kern.vergib_platzhalter(e)
+        r = kern.baue_rueckuebersetzer(e)
+        for original, anonym in (("Anlage2_Ideenpapier_Bienen-Box", "Anlage2_Ideenpapier_[BEGRIFF_1]"),
+                                 ("Ideenpapier_Bienen\u2010Box_final", "Ideenpapier_[BEGRIFF_1]_final"),
+                                 ("Lebenslauf_Erika_Beispiel", "Lebenslauf_[PERSON_1]"),
+                                 ("Bienen-Boxen_Antrag", "Bienen-Boxen_Antrag")):
+            self.assertEqual(kern.anonymer_dateiname(original, e), anonym)
+        self.assertEqual(kern.dateiname_zurueck("Anlage2_Ideenpapier_[BEGRIFF_1]", r),
+                         "Anlage2_Ideenpapier_Bienen-Box")
+        self.assertEqual(r.gesamt(), 0)          # zaehlt nicht in die Meldung des Rueckwegs
+
+    def test_pdf_sonderzeichen(self):
+        import pymupdf
+        import anonymisierer_pdf as pdf
+        with tempfile.TemporaryDirectory() as ordner:
+            pfad = os.path.join(ordner, "a.pdf")
+            dok = pymupdf.open()
+            seite = dok.new_page()
+            seite.insert_text((72, 72), "Wir entwickeln die Bienen\u2010", fontsize=10, fontname="china-s")
+            seite.insert_text((72, 85), "Box. Erste Kunden testen die Bienen-", fontsize=10, fontname="helv")
+            seite.insert_text((72, 98), "Box im Sommer.", fontsize=10, fontname="helv")
+            dok.save(pfad)
+            dok.close()
+            d = oeffne_dokument(pfad)
+            self.assertIn("die Bienen\u2010Box. Erste", d.text)
+            e = [kern.Eintrag("Bienen-Box", "BEGRIFF")]
+            kern.vergib_platzhalter(e, text=d.text)
+            ziel = os.path.join(ordner, "b.pdf")
+            d.schreibe(ziel, kern.baue_anonymisierer(e))
+            for programm, text in _pdf_texte(ziel).items():
+                self.assertNotIn("Bienen", text, programm)
+        # Schmales Leerzeichen ("0,30 €") wird zum Leerzeichen, nicht zu "?"
+        laeufe, fehlend = pdf._laeufe("0,30\u202f\u20ac und B2C\u2011Abo", pymupdf.Font("helv"), pdf._Schriften())
+        self.assertEqual(fehlend, 0)
+        self.assertEqual("".join(t for _, t in laeufe), "0,30 \u20ac und B2C-Abo")
