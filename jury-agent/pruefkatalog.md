@@ -256,6 +256,9 @@ jedem Antrag prüfen:
   enthält.
 - Team rein technisch, BWL „wird später ergänzt“.
 - Arbeitsplan = Liste von Tätigkeiten ohne Ergebnisse.
-- Firma ist schon gegründet oder Geschäft schon aufgenommen (Ausschluss
-  bei beiden EXIST-Programmen).
+- Kapitalgesellschaft (GmbH, UG) schon gegründet oder Geschäft mit
+  Kunden und Umsätzen schon aufgenommen (beim Gründungsstipendium
+  Ausschluss zum Projektbeginn). Eine GbR ohne Geschäftstätigkeit, etwa
+  als Bedingung eines Landesstipendiums, ist **kein** Warnsignal
+  (Programmdatei, „Gründungs- und Förderstatus“).
 - Entwicklung im Auftrag eines Unternehmens.

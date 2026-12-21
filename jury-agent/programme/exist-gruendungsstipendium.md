@@ -74,12 +74,11 @@ Abgeglichen mit Handbuch und Richtlinie am 16.12.2026.
     Beschäftigungsverhältnis oder eine andere Förderung des
     Lebensunterhalts (ruhendes Arbeitsverhältnis ist zulässig);
   - bezahlte Nebentätigkeit über 20 Stunden im Monat;
-  - **Tätigkeit als Geschäftsführerin oder Geschäftsführer** während der
-    Förderung gilt als Doppelförderung und ist ein formaler
-    Ablehnungsgrund (Videotext, S. 44);
-  - **Gründung einer Kapitalgesellschaft und/oder Aufnahme der
-    Geschäftstätigkeit vor Projektbeginn**; während der Förderung
-    zulässig, aber strikt vom Hochschulprojekt zu trennen;
+  - **Gründung einer Kapitalgesellschaft (GmbH, UG, AG) und/oder
+    Aufnahme der Geschäftstätigkeit vor Projektbeginn**; während der
+    Förderung zulässig, aber strikt vom Hochschulprojekt und den
+    geförderten Personen zu trennen. Eine GbR ist keine
+    Kapitalgesellschaft (siehe „Gründungs- und Förderstatus“ unten);
   - Produktentwicklung im Auftrag oder unmittelbaren Interesse Dritter;
   - Immatrikulation während der Förderung (S. 14).
 - **Landesförderungen** (S. 10): kombinierbar nur, wenn sie nicht den
@@ -87,10 +86,45 @@ Abgeglichen mit Handbuch und Richtlinie am 16.12.2026.
   in Anspruch genommene Landesförderungen dürfen höchstens 12 Monate
   dauern. Beispiele „vor exist“: Gründungsstipendium Schleswig-Holstein,
   NRW, Niedersachsen, Berliner Startup Stipendium, Hessen Ideen. Manche
-  Landesprogramme verlangen eine Gründung, die bei EXIST zu Projektbeginn
-  ausgeschlossen ist (S. 10): Enddatum und Gründungsstatus prüfen.
+  Landesprogramme verlangen eine Gründung. Das Handbuch nennt als
+  Konflikt eine schon gegründete Kapitalgesellschaft (S. 10); eine GbR
+  ist unkritisch (siehe unten). Enddatum des Landesstipendiums prüfen.
 - **Projektbeginn** frühestens drei Monate nach vollständigem
   Antragseingang (Richtlinie Nr. 7.2).
+
+## Gründungs- und Förderstatus: nicht überspitzen
+Rückmeldung aus der Gründungsberatung zum zweiten Testlauf (18.12.2026,
+vom Berater übernommen am 21.12.2026). Die Jury hatte eine GbR mit den
+Gründenden als Geschäftsführung als formalen Ablehnungsgrund dargestellt.
+Das überspitzt die Förderkriterien.
+
+- **Typischer Fall, unkritisch:** Viele Teams stellen den EXIST-Antrag
+  während eines Landesstipendiums (z. B. Gründungsstipendium
+  Schleswig-Holstein, das eine Gründung verlangt; eine GbR genügt) und
+  haben deshalb schon eine GbR. Das ist kein K.-o. und kein Kritikpunkt.
+- **Geschäftsführung:** In einer GbR führen die Gesellschafter die
+  Geschäfte von Gesetzes wegen. Das ist nicht die „Tätigkeit als
+  Geschäftsführerin oder Geschäftsführer“ aus dem Videotext (S. 44): Dort
+  geht es um Doppelförderung des Lebensunterhalts, also eine bezahlte
+  Geschäftsführung (z. B. angestellt in einer GmbH). Die
+  Gesellschafterstellung in einer GbR ohne Vergütung ist kein
+  Ablehnungsgrund.
+- **Was tatsächlich zu prüfen ist** (in der internen Notiz als „bitte
+  prüfen“, nicht als K.-o.):
+  - keine Kapitalgesellschaft vor Projektbeginn;
+  - keine laufende Geschäftstätigkeit am Markt zum Projektbeginn
+    (Verkäufe, Kundenverträge, Umsätze);
+  - keine Vergütung aus der GbR oder anderen Quellen, die den
+    Lebensunterhalt finanziert, und Nebentätigkeit unter 20 Stunden im
+    Monat;
+  - das Landesstipendium endet vor dem EXIST-Start und dauert höchstens
+    12 Monate (S. 10);
+  - Hochschulprojekt und GbR sind getrennt: Sach- und Coachingmittel nur
+    über die Hochschule, keine Rechnungen auf die GbR.
+- **Ins Feedbackdokument** kommt dazu nur etwas, wenn der Antrag selbst
+  den Eindruck laufender Geschäftstätigkeit erweckt (z. B. Umsätze,
+  zahlende Kunden). Dann als neutrale Bitte um Klarstellung („Stellt in
+  2. kurz klar, dass …“), nie als „Ablehnungsgrund“.
 
 ## Förderumfang (für den Zahlencheck)
 - Laufzeit 12 Monate (+ max. 3 Monate in Sonderfällen) (S. 8, 24).

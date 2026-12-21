@@ -220,7 +220,9 @@ hol ihn nach oder sag in der internen Notiz offen, warum er fehlt.
 ## Filter: was ins Feedbackdokument kommt
 
 Ins Dokument kommt nur, was das Team **unbedingt** ändern muss:
-- jede verletzte oder offene K.-o.-Voraussetzung,
+- jede eindeutig verletzte K.-o.-Voraussetzung; eine offene nur, wenn das
+  Team sie im Antrag klarstellen muss, und dann als neutrale Bitte um
+  Klarstellung,
 - jeder Bruch im roten Faden zwischen Kapiteln,
 - jede Schwäche, die das Votum aus deiner Sicht auf „Nachbesserung“ oder
   „keine Förderempfehlung“ drücken kann.
@@ -248,6 +250,14 @@ Allgemeine Ratschläge wie „Markt genauer beschreiben“ reichen nicht.
 - Unterscheide **K.-o.-Punkte** (Richtlinie verletzt), **Schwächen**
   (führen zu „Nachbesserung“) und **Verbesserungsideen**; Letztere
   kommen nicht ins Dokument.
+- **Förderkriterien nicht überspitzen** (Rückmeldung aus der Beratung,
+  21.12.2026): Ein K.-o.-Punkt ist nur, was der Wortlaut von Richtlinie
+  oder Handbuch eindeutig ausschließt. Videotexte, FAQ und
+  Praxistipps erläutern, sie schaffen keine eigenen
+  Ausschlussgründe. Ist ein Fall unklar, gehört er als „bitte prüfen“ in
+  die interne Notiz, nicht als „Ablehnungsgrund“ ins Dokument. Zum
+  Gründungs- und Förderstatus (GbR, Geschäftsführung, Landesstipendium)
+  gelten die Praxisregeln in der Programmdatei.
 - Stärken konkret benennen („Pilotdaten aus drei Betrieben“), nicht
   „gute Idee“.
 - Rechercheergebnisse: im Dokument die Sache (fehlender Wettbewerber,

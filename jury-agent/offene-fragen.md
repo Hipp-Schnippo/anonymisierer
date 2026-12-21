@@ -48,6 +48,13 @@
 - Interne Übersicht zusätzlich als kurze Word-Datei für den Berater
   (Ergebnis 3, Wunsch des Beraters). → `bewertungsbogen.md` Abschnitt 3.
 
+## Rückmeldung aus der Beratung zum zweiten Testlauf (21.12.2026)
+- GbR während eines Landesstipendiums (z. B. Gründungsstipendium SH) ist
+  unkritisch; GbR-Gesellschafter als Geschäftsführung sind kein
+  Ablehnungsgrund. Die Jury hatte das überspitzt. → Programmdatei
+  Gründungsstipendium, „Gründungs- und Förderstatus“; `SKILL.md`
+  „Förderkriterien nicht überspitzen“; Warnsignale im Prüfkatalog.
+
 ## Noch offen
 - Originale im Projektwissen seit 16.12.2026 und mit den Programmdateien
   abgeglichen (Gliederungen, Prüfbereiche, Förderbeträge stimmen; EFT-Titel
